@@ -124,14 +124,14 @@ export function OrdersPage() {
   }
 
   return (
-    <div className="container">
+    <div className="purchase-tab-content">
       <div className="product-back">
         <Link to="/" className="btn btn-secondary">
           {t("← Quay về cửa hàng", "← Back to Store")}
         </Link>
       </div>
 
-      <h1>{t("Đơn hàng của tôi", "My Orders")}</h1>
+
 
       {error && (
         <div className="alert">{error}</div>
@@ -199,14 +199,8 @@ export function OrdersPage() {
                   className="btn btn-secondary"
                   onClick={() => setReceipt(buildOrderReceipt(o, productName))}
                 >
-                  Xem chứng từ
+                  {t("Xem chi tiết thanh toán", "View payment details")}
                 </button>
-                <Link
-                  className="btn btn-secondary"
-                  to={`/support?orderId=${encodeURIComponent(o.id)}`}
-                >
-                  Hỗ trợ / Hoàn tiền
-                </Link>
               </div>
             )}
 
@@ -222,7 +216,7 @@ export function OrdersPage() {
                     className="btn btn-secondary"
                     onClick={() => setReceipt(buildOrderReceipt(o, productName))}
                   >
-                    Xem chứng từ
+                    {t("Xem chi tiết thanh toán", "View payment details")}
                   </button>
                   <Link
                     className="btn btn-secondary"
@@ -241,7 +235,7 @@ export function OrdersPage() {
                   className="btn btn-secondary"
                   onClick={() => setReceipt(buildOrderReceipt(o, productName))}
                 >
-                  Xem chứng từ
+                  {t("Xem chi tiết thanh toán", "View payment details")}
                 </button>
               </div>
             )}

@@ -21,7 +21,7 @@ export function TransactionsPage() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true); setError(null); setData(null);
-    api<AuditPage>(`/transactions?page=${page}&pageSize=25`, { auth: true })
+    api<AuditPage>(`/transactions?page=${page}&pageSize=10`, { auth: true })
       .then(result => { if (!cancelled) setData(result); })
       .catch((e: Error) => { if (!cancelled) setError(e.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -30,7 +30,6 @@ export function TransactionsPage() {
 
   return <div className="container">
     <h1>Quản lý giao dịch</h1>
-    <p className="muted">Đơn hàng đã ghi nhận thanh toán (Ví DLM và VNPay).</p>
     <div className="grid admin-summary">
       <div className="card"><h2>Đơn đã thanh toán</h2><strong>{data?.total ?? "—"}</strong></div>
       <div className="card"><h2>Đã hoàn tiền</h2><strong>{data?.refunded ?? "—"}</strong></div>

@@ -83,7 +83,12 @@ export function SupportPage() {
     isStaff,
     login,
   } = useAuth();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const [copiedReference, setCopiedReference] = useState("");
+  async function copyReference(value: string) {
+    try { await navigator.clipboard.writeText(value); setCopiedReference(value); }
+    catch { setCopiedReference(""); }
+  }
   const [params] = useSearchParams();
 
   const [categories, setCategories] = useState<SupportCategory[]>([]);
@@ -93,7 +98,6 @@ export function SupportPage() {
   const [totalTickets, setTotalTickets] = useState(0);
   const [ticketPage, setTicketPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState("");
 
@@ -169,16 +173,15 @@ export function SupportPage() {
     setListError("");
     listSupportTickets({
       status: statusFilter || undefined,
-      category: categoryFilter || undefined,
       page: ticketPage,
-      pageSize: 50,
+      pageSize: 10,
     })
       .then((res) => {
         if (!active) return;
         setTickets(res.items);
         setTotalTickets(res.total);
-        if (ticketPage > Math.max(1, Math.ceil(res.total / 50))) {
-          setTicketPage(Math.max(1, Math.ceil(res.total / 50)));
+        if (ticketPage > Math.max(1, Math.ceil(res.total / 10))) {
+          setTicketPage(Math.max(1, Math.ceil(res.total / 10)));
         }
         setSelectedId((prev) => {
           if (prev && res.items.some((x) => x.id === prev)) return prev;
@@ -194,7 +197,7 @@ export function SupportPage() {
     return () => {
       active = false;
     };
-  }, [ready, authenticated, statusFilter, categoryFilter, ticketPage, refreshTick]);
+  }, [ready, authenticated, statusFilter, ticketPage, refreshTick]);
 
   useEffect(() => { setReplyText(""); }, [selectedId]);
 
@@ -278,6 +281,13 @@ export function SupportPage() {
     [categories],
   );
   const selectedCategory = categoryMap[category];
+  const topicEnglish: Record<string,string> = { REFUND_REQUEST:"Refund for unrevealed key", INVALID_KEY:"Invalid key / activation failed", KEY_ALREADY_USED:"Key already used", KEY_NOT_RECEIVED:"Paid but key not received", PAYMENT_ISSUE:"Order payment issue", WALLET_TOPUP_ISSUE:"Wallet top-up issue", WRONG_PRODUCT:"Wrong game / activation region", CATALOG_INFO:"Product information", KEY_OTHER:"Other — key issue", PAYMENT_OTHER:"Other — payment issue", CATALOG_OTHER:"Other — product issue", OTHER:"Other support issue" };
+  const topicLabel = (code: string) => lang === "en" ? (topicEnglish[code] ?? categoryMap[code]?.label ?? code) : (categoryMap[code]?.label ?? code);
+  const ticketTitle = (ticket: SupportTicketSummary) => isOtherTopic(ticket.category) ? ticket.subject : topicLabel(ticket.category);
+  const statusLabel = (status: SupportTicketSummary["status"]) => lang === "en" ? ({OPEN:"Open", IN_PROGRESS:"In progress", RESOLVED:"Resolved", CLOSED:"Closed"}[status]) : STATUS_META[status].label;
+  const roleLabel = (role: string) => role === "customer" ? t("Khách hàng", "Customer") : t("Nhân viên hỗ trợ", "Support staff");
+  const externalStatusLabel = (status: string) => ({"To Do":t("Chờ xử lý","To do"),"In Progress":t("Đang xử lý","In progress"),"Done":t("Hoàn tất","Done")}[status] ?? status);
+
 
   const productName = (id: string) =>
     products.find((p) => p.id === id)?.name ?? `Sản phẩm ${id.slice(0, 8)}`;
@@ -378,7 +388,6 @@ export function SupportPage() {
       setDescription("");
       setSelectedId(created.id);
       setStatusFilter("");
-      setCategoryFilter("");
       setTicketPage(1);
       setViewTab("tickets");
       setRefreshTick((v) => v + 1);
@@ -527,7 +536,7 @@ export function SupportPage() {
       const rep = await replaceDefectiveLicense(detail.id);
       setReplacement(rep);
       setActionNotice(
-        `Đã đổi sang key mới (${rep.newLicenseId.slice(0, 8)}) và vô hiệu hóa key lỗi.`,
+        t("Đã cấp key thay thế.", "Replacement issued."),
       );
       setRefreshTick((v) => v + 1);
     } catch (err) {
@@ -545,7 +554,7 @@ export function SupportPage() {
     try {
       const link = await escalateSupportTicket(detail.id);
       setExternalLink(link);
-      setActionNotice(`Đã đẩy phiếu sang Jira (${link.issueKey ?? link.state}).`);
+      setActionNotice(t("Đã liên kết hệ thống ngoài.", "External system linked."));
     } catch (err) {
       setActionError(
         err instanceof Error
@@ -565,7 +574,7 @@ export function SupportPage() {
     try {
       const link = await syncExternalSupportLink(detail.id);
       setExternalLink(link);
-      setActionNotice("Đã đồng bộ trạng thái & bình luận mới nhất từ Jira.");
+      setActionNotice(t("Đã đồng bộ trạng thái và phản hồi.", "Status and replies synchronized."));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Không thể đồng bộ Jira.");
     } finally {
@@ -595,13 +604,7 @@ export function SupportPage() {
     );
   }
 
-  const staffRoleTitle = isLicenseCoordinator
-    ? "Điều phối kho License"
-    : isTransactionAuditor
-      ? "Kiểm toán giao dịch"
-      : isCatalogManager
-        ? "Quản lý danh mục"
-        : "Nhân viên hỗ trợ";
+  const staffRoleTitle = isLicenseCoordinator ? t("License", "Licenses") : isTransactionAuditor ? t("Giao dịch", "Transactions") : isCatalogManager ? t("Sản phẩm", "Products") : t("Hỗ trợ", "Support");
 
   const handledByMe =
     isStaff && Boolean(detail && userId && detail.handledBy === userId);
@@ -617,7 +620,7 @@ export function SupportPage() {
     detail?.status === "IN_PROGRESS";
 
   return (
-    <div className="container">
+    <div className="container support-workspace">
       {createSuccess && viewTab === "tickets" && <div className="alert-success" role="status">{createSuccess}</div>}
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
         <div>
@@ -626,23 +629,7 @@ export function SupportPage() {
               ? `${t("Hộp thư Hỗ trợ", "Support Inbox")} — ${staffRoleTitle}`
               : t("Trung tâm Hỗ trợ & Hoàn tiền", "Support & Refund Center")}
           </h1>
-          <p className="muted" style={{ marginTop: 0 }}>
-            {isStaff
-              ? t(
-                  "Hệ thống tự động phân luồng đúng phiếu hỗ trợ thuộc phạm vi phụ trách của bạn.",
-                  "Tickets matching your assigned role are routed here automatically.",
-                )
-              : t(
-                  "Chọn chủ đề phù hợp — phiếu sẽ được gửi tự động tới đúng bộ phận phụ trách xử lý.",
-                  "Choose a topic — your ticket will be routed automatically to the right team.",
-                )}
-          </p>
         </div>
-        <RefreshButton
-          loading={loadingList}
-          disabled={actionBusy || creating}
-          onClick={() => setRefreshTick((v) => v + 1)}
-        />
       </div>
 
       {isCustomer && (
@@ -652,7 +639,7 @@ export function SupportPage() {
             className={viewTab === "create" ? "btn" : "btn btn-secondary"}
             onClick={() => setViewTab("create")}
           >
-            + Gửi yêu cầu hỗ trợ / Hoàn tiền
+            + {t("Gửi yêu cầu hỗ trợ", "Submit support request")}
           </button>
           <button
             type="button"
@@ -827,34 +814,12 @@ export function SupportPage() {
       {(isStaff || viewTab === "tickets") && (
         <div className="support-layout">
           <aside className="card support-list-panel">
-            <div className="row" style={{ gap: 8, marginBottom: 12 }}>
-              <select
-                aria-label="Lọc theo trạng thái"
-                value={statusFilter}
-                disabled={actionBusy}
-                onChange={(e) => { setStatusFilter(e.target.value); setTicketPage(1); }}
-                style={{ flex: 1 }}
-              >
-                <option value="">Tất cả trạng thái</option>
-                <option value="OPEN">Chờ tiếp nhận</option>
-                <option value="IN_PROGRESS">Đang xử lý</option>
-                <option value="RESOLVED">Đã giải quyết</option>
-                <option value="CLOSED">Đã đóng</option>
+            <div className="support-status-toolbar">
+              <select aria-label={t("Trạng thái", "Status")} value={statusFilter} disabled={actionBusy} onChange={e => { setStatusFilter(e.target.value); setTicketPage(1); }}>
+                <option value="">{t("Tất cả trạng thái", "All statuses")}</option>
+                {(["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"] as const).map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
               </select>
-              <select
-                aria-label="Lọc theo chủ đề"
-                value={categoryFilter}
-                disabled={actionBusy}
-                onChange={(e) => { setCategoryFilter(e.target.value); setTicketPage(1); }}
-                style={{ flex: 1 }}
-              >
-                <option value="">Tất cả chủ đề</option>
-                {categories.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
+              <RefreshButton loading={loadingList} disabled={actionBusy || creating} onClick={() => setRefreshTick(v => v + 1)} />
             </div>
 
             {listError && <div className="alert">{listError}</div>}
@@ -864,7 +829,8 @@ export function SupportPage() {
             )}
 
             <div className="support-ticket-list">
-              {tickets.map((t) => {
+              {tickets.map((ticket) => {
+                const t = ticket;
                 const st = STATUS_META[t.status] ?? {
                   label: t.status,
                   color: "var(--color-muted)",
@@ -878,14 +844,13 @@ export function SupportPage() {
                     onClick={() => setSelectedId(t.id)}
                   >
                     <div className="row" style={{ justifyContent: "space-between", gap: 6 }}>
-                      <strong>{t.subject}</strong>
+                      <strong>{ticketTitle(t)}</strong>
                       <span className="badge" style={{ background: st.color }}>
-                        {st.label}
+                        {statusLabel(t.status)}
                       </span>
                     </div>
                     <div className="muted" style={{ fontSize: ".8rem", marginTop: 4 }}>
-                      {categoryMap[t.category]?.label ?? t.category} ·{" "}
-                      {ROLE_LABEL[t.assignedRole] ?? t.assignedRole}
+                      #{t.id.slice(0,8)} · {new Date(t.createdAtUtc).toLocaleDateString(lang === "en" ? "en-GB" : "vi-VN")}
                     </div>
                     {t.resolutionOutcome === "REJECTED" && (
                       <div className="support-mini-tag rejected">Đã từ chối</div>
@@ -897,10 +862,10 @@ export function SupportPage() {
                 );
               })}
             </div>
-            {totalTickets > 50 && <nav className="row support-pagination" aria-label="Trang phiếu hỗ trợ">
+            {totalTickets > 10 && <nav className="row support-pagination" aria-label="Trang phiếu hỗ trợ">
               <button type="button" className="btn btn-secondary" disabled={ticketPage <= 1 || loadingList || actionBusy} onClick={() => setTicketPage(p => p - 1)}>Trước</button>
-              <span className="muted">{ticketPage}/{Math.ceil(totalTickets / 50)}</span>
-              <button type="button" className="btn btn-secondary" disabled={ticketPage >= Math.ceil(totalTickets / 50) || loadingList || actionBusy} onClick={() => setTicketPage(p => p + 1)}>Sau</button>
+              <span className="muted">{ticketPage}/{Math.ceil(totalTickets / 10)}</span>
+              <button type="button" className="btn btn-secondary" disabled={ticketPage >= Math.ceil(totalTickets / 10) || loadingList || actionBusy} onClick={() => setTicketPage(p => p + 1)}>Sau</button>
             </nav>}
           </aside>
 
@@ -915,23 +880,9 @@ export function SupportPage() {
               <>
                 <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
                   <div>
-                    <h2 style={{ margin: 0 }}>{detail.subject}</h2>
+                    <h2 style={{ margin: 0 }}>{ticketTitle(detail)}</h2>
                     <p className="muted" style={{ marginTop: 6 }}>
-                      Phiếu <code>#{detail.id.slice(0, 8)}</code> ·{" "}
-                      <strong>{categoryMap[detail.category]?.label ?? detail.category}</strong> ·{" "}
-                      Phụ trách: <strong>{ROLE_LABEL[detail.assignedRole] ?? detail.assignedRole}</strong>
-                    </p>
-                    <p className="muted" style={{ fontSize: ".85rem" }}>
-                      {detail.orderId && (
-                        <>
-                          Đơn hàng: <code>{detail.orderId}</code>{" "}
-                        </>
-                      )}
-                      {detail.licenseId && (
-                        <>
-                          · License: <code>{detail.licenseId}</code>
-                        </>
-                      )}
+                      {t("Phiếu", "Ticket")} <code>#{detail.id.slice(0, 8)}</code>
                     </p>
                   </div>
                   <span
@@ -941,9 +892,19 @@ export function SupportPage() {
                         STATUS_META[detail.status]?.color ?? "var(--color-muted)",
                     }}
                   >
-                    {STATUS_META[detail.status]?.label ?? detail.status}
+                    {statusLabel(detail.status)}
                   </span>
                 </div>
+
+                <details key={detail.id} className="support-reference">
+                  <summary><span aria-hidden="true">▤</span> {t("Thông tin giao dịch", "Transaction details")}</summary>
+                  <div className="support-reference-body">
+                    {[[t("Mã đơn hàng", "Order ID"), detail.orderId], [t("Mã license", "License ID"), detail.licenseId]].map(([label, value]) => value && <div className="support-reference-field" key={label}>
+                      <span className="muted">{label}</span><div className="support-reference-value"><code>{value}</code><button type="button" className="support-copy" aria-label={t("Sao chép", "Copy") + " " + label} onClick={() => void copyReference(value)}>{copiedReference === value ? "✓" : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>}</button></div>
+                    </div>)}
+                    <div className="support-reference-field"><span className="muted">{t("Ngày tạo phiếu", "Created at")}</span><span>{new Date(detail.createdAtUtc).toLocaleString(lang === "en" ? "en-GB" : "vi-VN")}</span></div>
+                  </div>
+                </details>
 
                 {detail.resolutionOutcome === "REJECTED" && (
                   <div className="alert" role="alert" style={{ marginTop: 12 }}>
@@ -952,17 +913,14 @@ export function SupportPage() {
                   </div>
                 )}
 
-                {detail.resolutionOutcome === "APPROVED_REFUND" && (
+                {detail.resolutionOutcome === "APPROVED_REFUND" && !(isStaff && refundStatus) && (
                   <div className="alert-success" role="status" style={{ marginTop: 12 }}>
                     <strong>Đã xác nhận duyệt hoàn tiền tự động!</strong> Tiền hoàn sẽ được cộng trực tiếp vào Ví DLM của khách hàng.
                   </div>
                 )}
 
                 <div className="support-description-box">
-                  <div className="muted" style={{ fontSize: ".8rem", marginBottom: 4 }}>
-                    Nội dung yêu cầu ban đầu ·{" "}
-                    {new Date(detail.createdAtUtc).toLocaleString("vi-VN")}
-                  </div>
+                  <h3>{t("Nội dung yêu cầu", "Request details")}</h3>
                   <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{detail.description}</p>
                 </div>
 
@@ -972,7 +930,7 @@ export function SupportPage() {
                 {/* Staff Workflow Actions */}
                 {isStaff && (
                   <div className="support-staff-box">
-                    <h3>Xử lý nghiệp vụ ({staffRoleTitle})</h3>
+                    <h3>{t("Xử lý yêu cầu", "Request handling")}</h3>
 
                     {detail.status === "OPEN" && (
                       <button
@@ -999,7 +957,7 @@ export function SupportPage() {
                               disabled={actionBusy}
                               onClick={() => void handleApproveRefund()}
                             >
-                              Xác nhận duyệt tự động hoàn tiền (chưa mở key)
+                              {t("Duyệt hoàn tiền", "Approve refund")}
                             </button>
                           )}
 
@@ -1011,7 +969,7 @@ export function SupportPage() {
                                 disabled={actionBusy || Boolean(replacement)}
                                 onClick={() => void handleReplaceLicense()}
                               >
-                                {replacement ? "Đã đổi key mới" : "Đổi key mới từ kho"}
+                                {replacement ? t("Đã cấp key thay thế", "Replacement issued") : t("Cấp key thay thế", "Issue replacement")}
                               </button>
                               <button
                                 type="button"
@@ -1019,7 +977,7 @@ export function SupportPage() {
                                 disabled={actionBusy || Boolean(replacement)}
                                 onClick={() => void handleApproveRefund()}
                               >
-                                Xác nhận duyệt tự động hoàn tiền (key lỗi)
+                                {t("Duyệt hoàn tiền", "Approve refund")}
                               </button>
                             </>
                           )}
@@ -1030,7 +988,7 @@ export function SupportPage() {
                             disabled={actionBusy}
                             onClick={() => setRejectOpen((v) => !v)}
                           >
-                            Từ chối yêu cầu (Reject)
+                            {t("Từ chối yêu cầu", "Reject request")}
                           </button>
 
                           <button
@@ -1039,7 +997,7 @@ export function SupportPage() {
                             disabled={actionBusy}
                             onClick={() => void handleStatusChange("RESOLVED")}
                           >
-                            Đánh dấu đã giải quyết
+                            {t("Hoàn tất xử lý", "Resolve ticket")}
                           </button>
                         </div>
 
@@ -1078,9 +1036,8 @@ export function SupportPage() {
                     )}
 
                     {refundStatus && (
-                      <div className="support-subpanel">
-                        <strong>Trạng thái hoàn tiền tự động ({refundStatus.mode}):</strong>{" "}
-                        <span>{REFUND_STATUS_LABEL[refundStatus.status] ?? refundStatus.status}</span>
+                      <div className="support-subpanel support-result">
+                        {refundStatus.status === "COMPLETED" ? <><strong>{t("✓ Hoàn tiền thành công", "✓ Refund completed")}</strong><p>{t("Tiền đã được hoàn vào Ví DLM của khách hàng.", "Funds have been returned to the customer’s DLM wallet.")}</p></> : <><strong>{t("Trạng thái hoàn tiền", "Refund status")}:</strong>{" "}<span>{REFUND_STATUS_LABEL[refundStatus.status] ?? refundStatus.status}</span></>}
                         {refundStatus.rejectionCode && (
                           <div className="alert" style={{ marginTop: 8 }}>
                             {REJECTION_CODE_VI[refundStatus.rejectionCode] ??
@@ -1091,10 +1048,10 @@ export function SupportPage() {
                     )}
 
                     {replacement && (
-                      <div className="support-subpanel">
-                        <strong>Đã đổi key mới thành công:</strong>{" "}
-                        Key cũ <code>{replacement.oldLicenseId.slice(0, 8)}</code> (DISABLED) → Key mới{" "}
-                        <code>{replacement.newLicenseId.slice(0, 8)}</code>
+                      <div className="support-subpanel support-result">
+                        <strong>{t("Đã cấp key thay thế", "Replacement issued")}</strong>
+                        <p>{t("Key cũ đã bị vô hiệu hóa và key mới đã được cấp cho khách hàng.", "The old key was disabled and a replacement was issued.")}</p>
+                        <details><summary>{t("Chi tiết bàn giao", "Delivery details")}</summary><p>{t("Mã cũ", "Old ID")}: <code>{replacement.oldLicenseId}</code></p><p>{t("Mã mới", "New ID")}: <code>{replacement.newLicenseId}</code></p></details>
                       </div>
                     )}
 
@@ -1102,7 +1059,7 @@ export function SupportPage() {
                     {handledByMe && (
                       <div className="support-subpanel">
                         <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-                          <strong>Theo dõi bên thứ 3 / Jira Service Desk</strong>
+                          <strong>{t("Theo dõi bên ngoài", "External tracking")}</strong>
                           <div className="row" style={{ gap: 8 }}>
                             {!externalLink && detail.status === "IN_PROGRESS" && (
                               <button
@@ -1111,7 +1068,7 @@ export function SupportPage() {
                                 disabled={actionBusy}
                                 onClick={() => void handleEscalateJira()}
                               >
-                                Đẩy lên Jira / NCC
+                                {t("Liên kết hệ thống ngoài", "Link external system")}
                               </button>
                             )}
                             {externalLink?.state === "LINKED" && (
@@ -1121,7 +1078,7 @@ export function SupportPage() {
                                 disabled={actionBusy}
                                 onClick={() => void handleSyncJira()}
                               >
-                                Đồng bộ từ Jira
+                                {t("Đồng bộ trạng thái", "Sync status")}
                               </button>
                             )}
                           </div>
@@ -1130,8 +1087,8 @@ export function SupportPage() {
                         {externalLink ? (
                           <div style={{ marginTop: 8, fontSize: ".88rem" }}>
                             <div>
-                              Jira Issue: <code>{externalLink.issueKey ?? externalLink.state}</code> ·
-                              Trạng thái ngoài: <strong>{externalLink.externalStatus ?? "—"}</strong>
+                              {t("Mã tham chiếu", "Reference")}: <code>{externalLink.issueKey ?? externalLink.state}</code><br />
+                              {t("Trạng thái", "Status")}: <strong>{externalStatusLabel(externalLink.externalStatus ?? "—")}</strong>
                             </div>
                             {externalLink.comments?.length > 0 && (
                               <ul style={{ margin: "6px 0 0 18px" }}>
@@ -1143,7 +1100,7 @@ export function SupportPage() {
                           </div>
                         ) : (
                           <p className="muted" style={{ margin: "6px 0 0", fontSize: ".82rem" }}>
-                            Chưa đẩy sang Jira. Dùng khi cần truy vết với nhà cung cấp bên thứ 3 (RMA thủ công / DLM - Send to Supplier).
+                            {t("Chưa liên kết hệ thống ngoài.", "No external system linked.")}
                           </p>
                         )}
                       </div>
@@ -1166,7 +1123,7 @@ export function SupportPage() {
                 )}
 
                 {/* Conversation Thread */}
-                <h3 style={{ marginTop: 22 }}>Trao đổi ({detail.messages.length})</h3>
+                <h3 style={{ marginTop: 22 }}>{isStaff ? t("Trao đổi với khách hàng", "Customer conversation") : t("Trao đổi", "Conversation")} ({detail.messages.length})</h3>
                 <div className="support-thread">
                   {detail.messages.length === 0 ? (
                     <p className="muted">Chưa có tin nhắn phản hồi.</p>
@@ -1177,7 +1134,7 @@ export function SupportPage() {
                         className={`support-message ${m.senderRole === "customer" ? "customer" : "staff"}`}
                       >
                         <div className="support-message-meta">
-                          <strong>{ROLE_LABEL[m.senderRole] ?? m.senderRole}</strong>
+                          <strong>{roleLabel(m.senderRole)}</strong>
                           <span className="muted">
                             {new Date(m.createdAtUtc).toLocaleString("vi-VN")}
                           </span>
@@ -1197,7 +1154,7 @@ export function SupportPage() {
                         value={replyText}
                         disabled={actionBusy}
                         onChange={(e) => setReplyText(e.target.value)}
-                        placeholder="Nhập nội dung phản hồi..."
+                        placeholder={t("Nhập nội dung phản hồi...", "Write a reply...")}
                       />
                       <div className="row" style={{ marginTop: 8 }}>
                         <button
@@ -1205,7 +1162,7 @@ export function SupportPage() {
                           className="btn"
                           disabled={actionBusy || !replyText.trim()}
                         >
-                          {actionBusy ? "Đang gửi..." : "Gửi phản hồi"}
+                          {actionBusy ? t("Đang gửi...", "Sending...") : t("Gửi phản hồi", "Send reply")}
                         </button>
                       </div>
                     </form>
@@ -1219,7 +1176,7 @@ export function SupportPage() {
       {isCustomer && (
         <p style={{ marginTop: 20 }}>
           <Link to="/orders" className="btn btn-secondary">
-            ← Quay lại Đơn hàng của tôi
+            {t("← Quay lại lịch sử mua hàng", "← Back to purchase history")}
           </Link>
         </p>
       )}

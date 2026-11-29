@@ -53,7 +53,6 @@ export function GameImport({ onImported }: { onImported: () => void }) {
 
   return <section className="card steam-import" aria-busy={Boolean(busy)}>
     <h2>Nhập game từ Twitch / IGDB</h2>
-    <p className="muted">Dữ liệu và ảnh lấy từ IGDB. Steam App ID chỉ dùng để tra cứu. Sản phẩm mới mặc định ẩn, không mua key.</p>
     <form className="game-import-search" onSubmit={e => { e.preventDefault(); void action(false); }}>
       <label>Steam App ID hoặc URL
         <input required maxLength={500} value={app} onChange={e => { setApp(e.target.value); setPreview(null); setError(""); setMessage(""); }} placeholder="VD: 730 hoặc https://store.steampowered.com/app/730/" disabled={Boolean(busy)} />

@@ -1,3 +1,4 @@
+import { PagedRows } from "../components/PagedRows";
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -251,6 +252,7 @@ export function AdminPage() {
   const inactiveCount = products.length - activeCount;
   const term = search.trim().toLowerCase();
   const visibleProducts = products.filter(p =>
+    !/^TEST(?:\s|$)/i.test(p.name) &&
     (!term || [p.name, p.slug, p.category].some(value => value.toLowerCase().includes(term))) &&
     (visibility === "all" || (visibility === "active" ? p.isActive : !p.isActive))
   );
@@ -455,7 +457,7 @@ export function AdminPage() {
         ) : visibleProducts.length === 0 ? (
           <p className="muted">Không tìm thấy sản phẩm phù hợp. <button type="button" className="btn btn-secondary" onClick={() => { setSearch(""); setVisibility("all"); }}>Xóa bộ lọc</button></p>
         ) : (
-          <table className="admin-table">
+          <PagedRows key={JSON.stringify([search,visibility])} rows={visibleProducts} render={pageRows => <div className="staff-table-scroll"><table className="admin-table">
             <thead>
               <tr>
                 <th>Tên sản phẩm</th>
@@ -467,7 +469,7 @@ export function AdminPage() {
             </thead>
 
             <tbody>
-              {visibleProducts.map((product) => (
+              {pageRows.map((product) => (
                 <tr key={product.id}>
                   <td>
                     <strong>{product.name}</strong>
@@ -529,7 +531,7 @@ export function AdminPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>} />
         )}
       </div>
     </div>

@@ -29,15 +29,6 @@ function ControllerIcon() {
   );
 }
 
-function StoreBagIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8L5 8Z" />
-      <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-    </svg>
-  );
-}
-
 export function Navbar() {
   const { ready, authenticated, username, isCustomer, isCatalogManager, isLicenseCoordinator, isTransactionAuditor, isStaff, isAdmin, login, logout } = useAuth();
   const { totalCount } = useCart();
@@ -54,6 +45,7 @@ export function Navbar() {
     return () => { active = false; };
   }, [ready, authenticated, isCustomer, location.key]);
 
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [modal, setModal] = useState<"faq" | "guide" | null>(null);
   const account = useRef<HTMLDetailsElement>(null);
   const searchWrapRef = useRef<HTMLDivElement>(null);
@@ -72,7 +64,10 @@ export function Navbar() {
   useEffect(() => {
     if (account.current) account.current.open = false;
     setSearchOpen(false);
-  }, [location.key, authenticated]);
+    setMobileOpen(false);
+    const help = new URLSearchParams(location.search).get("help");
+    if (help === "faq" || help === "guide") setModal(help);
+  }, [location.key, authenticated, location.search]);
 
   useEffect(() => {
     const close = (event: PointerEvent) => {
@@ -139,7 +134,7 @@ export function Navbar() {
           ["/licenses", t("Kho license", "Inventory")] as [string, string],
           ["/licenses/import", t("Nhập kho", "Import")] as [string, string],
           ["/licenses/suppliers", t("Nhà cung cấp", "Suppliers")] as [string, string],
-          ["/licenses/history", t("Lịch sử", "History")] as [string, string],
+          ["/licenses/history", t("Lịch sử kho & nhập hàng", "Inventory & import history")] as [string, string],
         ]
       : []),
     ...(isTransactionAuditor ? [["/transactions", t("Giao dịch", "Transactions")] as [string, string]] : []),
@@ -151,7 +146,7 @@ export function Navbar() {
   const storeTabs = [
     { value: "", label: t("Trang chủ", "Home"), icon: <HomeIcon /> },
     { value: "Game", label: t("Game", "Games"), icon: <ControllerIcon /> },
-    { value: "Software", label: t("Tạp hóa", "Store"), icon: <StoreBagIcon /> },
+
   ];
 
   function submitSearch() {
@@ -164,10 +159,11 @@ export function Navbar() {
 
   return (
     <>
-      <nav className={staffView ? "navbar staff-navbar" : "navbar"}>
+      <nav className={staffView ? "navbar staff-navbar" : "navbar storefront-navbar"}>
         <div className="nav-inner">
+          <button type="button" className="mobile-menu-toggle" aria-expanded={mobileOpen} aria-controls="mobile-navigation" aria-label={t("Menu điều hướng", "Navigation menu")} onClick={() => setMobileOpen(v => !v)}>{mobileOpen ? "×" : "☰"}</button>
           <Link to="/" className="brand">
-            <span className="brand-mark">D</span> DIGITAL KEY
+            <span className="brand-mark">D</span><span className="brand-full">Digital License Marketplace</span><span className="brand-short">DLM</span>
           </Link>
 
           {staffView ? (
@@ -196,6 +192,7 @@ export function Navbar() {
                   <span>{item.label}</span>
                 </Link>
               ))}
+              <Link to="/policies" className={location.pathname === "/policies" ? "active" : ""}>{t("Điều khoản & Dịch vụ", "Terms & Services")}</Link>
             </div>
           )}
 
@@ -297,18 +294,18 @@ export function Navbar() {
                   )}
                 </div>
 
-                <button className="pill faq" onClick={() => setModal("faq")}>
+                <button className="pill faq desktop-help" onClick={() => setModal("faq")}>
                   FAQ
                 </button>
-                <button className="pill guide" onClick={() => setModal("guide")}>
+                <button className="pill guide desktop-help" onClick={() => setModal("guide")}>
                   {t("Hướng dẫn mua key", "Buying Guide")}
                 </button>
                 {authenticated && isCustomer && (
-                  <Link to="/support" className="pill">
+                  <Link to="/support" className="pill desktop-help">
                     {t("Hỗ trợ", "Support")}
                   </Link>
                 )}
-                <Link to="/cart" className="pill">
+                <Link to="/cart" className="pill cart-nav-link">
                   {t("Giỏ hàng", "Cart")}
                   {totalCount > 0 ? ` (${totalCount})` : ""}
                 </Link>
@@ -344,30 +341,12 @@ export function Navbar() {
                           {t("Ví & Cài đặt", "Wallet & Settings")}
                           {walletBalance !== null ? ` (${vnd(walletBalance)})` : ""}
                         </Link>
-                        <Link to="/orders">{t("Đơn hàng", "Orders")}</Link>
-                        <Link to="/my-licenses">{t("License của tôi", "My Licenses")}</Link>
+                        <Link to="/orders">{t("Lịch sử mua hàng", "Purchase history")}</Link>
                         <Link to="/support">{t("Hỗ trợ & Hoàn tiền", "Support & Refunds")}</Link>
                       </>
                     )}
                     {!isCustomer && (
                       <Link to="/account">{t("Cài đặt tài khoản", "Account Settings")}</Link>
-                    )}
-                    {isCatalogManager && (
-                      <Link to="/admin">{t("Quản lý sản phẩm", "Catalog")}</Link>
-                    )}
-                    {isLicenseCoordinator && (
-                      <>
-                        <Link to="/licenses">{t("Kho license", "Inventory")}</Link>
-                        <Link to="/licenses/import">{t("Nhập kho", "Import")}</Link>
-                        <Link to="/licenses/suppliers">{t("Nhà cung cấp", "Suppliers")}</Link>
-                        <Link to="/licenses/history">{t("Lịch sử", "History")}</Link>
-                      </>
-                    )}
-                    {isTransactionAuditor && (
-                      <Link to="/transactions">{t("Giao dịch", "Transactions")}</Link>
-                    )}
-                    {isStaff && (
-                      <Link to="/support">{t("Hộp thư Hỗ trợ", "Support Inbox")}</Link>
                     )}
                     <button type="button" onClick={logout}>
                       {t("Đăng xuất", "Sign out")}
@@ -382,6 +361,16 @@ export function Navbar() {
             </div>
           </div>
         </div>
+        {mobileOpen && <div id="mobile-navigation" className="mobile-navigation">
+          {staffView ? staffLinks.map(([path,label]) => <Link key={path} to={path}>{label}</Link>) : <>
+            <Link to="/">{t("Trang chủ", "Home")}</Link>
+            <Link to="/?category=Game">Game</Link>
+            <Link to="/policies">{t("Điều khoản & Dịch vụ", "Terms & Services")}</Link>
+            <button onClick={() => { setMobileOpen(false); setModal("faq"); }}>{t("Câu hỏi thường gặp", "FAQ")}</button>
+            <button onClick={() => { setMobileOpen(false); setModal("guide"); }}>{t("Hướng dẫn mua key", "Buying guide")}</button>
+            {authenticated && isCustomer && <Link to="/support">{t("Hỗ trợ", "Support")}</Link>}
+          </>}
+        </div>}
       </nav>
 
       <dialog
@@ -411,22 +400,37 @@ export function Navbar() {
                 [
                   t("Key là gì?", "What is a license key?"),
                   t(
-                    "Mã dùng để kích hoạt sản phẩm trên nền tảng tương ứng (Steam, ...).",
-                    "A digital activation code used to redeem your game or software on its platform (Steam, etc.).",
+                    "Đây là mã kích hoạt số dùng để đổi game hoặc phần mềm trên nền tảng tương ứng như Steam. Mỗi key thường chỉ sử dụng một lần và cần được giữ bí mật sau khi bàn giao.",
+                    "A license key is a digital activation code used to redeem a game or software on its target platform such as Steam. Each key is typically single-use and should be kept confidential after delivery.",
                   ),
                 ],
                 [
-                  t("Thanh toán thế nào?", "How do I pay?"),
+                  t("Key có giới hạn khu vực không?", "Are keys region restricted?"),
+                  t("Tùy sản phẩm và nhà phát hành. Kiểm tra nền tảng và khu vực kích hoạt trước khi mua.", "It depends on the product and publisher. Check the platform and activation region before buying."),
+                ],
+                [
+                  t("Tôi xem đơn hàng và license ở đâu?", "Where can I find my orders and licenses?"),
                   t(
-                    "Đăng nhập, chọn sản phẩm và thanh toán bằng Ví DLM hoặc VNPay.",
-                    "Sign in, choose your product, and pay via DLM Wallet or VNPay.",
+                    "Mở menu tài khoản để vào Lịch sử mua hàng, Ví & Cài đặt hoặc Hỗ trợ. Các trạng thái như chờ thanh toán, hoàn tất, đã hoàn tiền đều được cập nhật tại đây.",
+                    "Open the account menu to access Orders, My Licenses, Wallet & Settings, or Support. States such as pending payment, completed, and refunded are tracked there.",
                   ),
                 ],
                 [
-                  t("Xem trạng thái ở đâu?", "Where can I track my order?"),
+                  t("Khi nào tôi được hoàn tiền?", "When am I eligible for a refund?"),
                   t(
-                    "Mở mục Đơn hàng hoặc License của tôi trong menu tài khoản.",
-                    "Open Orders or My Licenses from the account menu.",
+                    "Đơn hàng chưa hiển thị key có thể đủ điều kiện hoàn tiền. Với key lỗi, bạn gửi ticket hỗ trợ để được kiểm tra, thay key hoặc hoàn tiền tùy theo kết quả xác minh.",
+                    "Orders with unrevealed keys may be eligible for a refund. For defective keys, submit a support ticket for verification, replacement, or refund depending on the outcome.",
+                  ),
+                ],
+                [
+                  t("Tại sao đơn hàng vẫn đang xử lý?", "Why is my order still processing?"),
+                  t("Hệ thống cần xác nhận thanh toán và cấp phát license. Theo dõi mục Đơn hàng và tránh thanh toán lại khi giao dịch chưa được xác nhận.", "Payment confirmation and license allocation take time. Check Orders and avoid paying again while confirmation is pending."),
+                ],
+                [
+                  t("Nếu key không hoạt động thì làm gì?", "What should I do if a key does not work?"),
+                  t(
+                    "Hãy giữ nguyên bằng chứng giao dịch và mở ticket ở mục Hỗ trợ. Đính kèm mô tả lỗi, ảnh chụp màn hình hoặc thông báo từ nền tảng kích hoạt để đội hỗ trợ xử lý nhanh hơn.",
+                    "Keep your transaction evidence and open a ticket in Support. Include the error description, screenshots, or platform error messages so the support team can handle it faster.",
                   ),
                 ],
               ].map(([q, a]) => (
@@ -437,28 +441,18 @@ export function Navbar() {
               ))}
             </>
           ) : (
-            <ol>
-              {[
-                t(
-                  "Chọn sản phẩm và đọc kỹ thông tin kích hoạt.",
-                  "Choose a product and review its activation details.",
-                ),
-                t(
-                  "Đăng nhập, chọn số lượng và thanh toán qua Ví DLM hoặc VNPay.",
-                  "Sign in, choose quantity, and pay with DLM Wallet or VNPay.",
-                ),
-                t(
-                  "Theo dõi trạng thái trong mục Đơn hàng.",
-                  "Track delivery status in My Orders.",
-                ),
-                t(
-                  "Khi nhận key, kích hoạt theo hướng dẫn của nền tảng tương ứng.",
-                  "Reveal your key and activate it on the corresponding platform.",
-                ),
-              ].map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ol>
+            <>
+              <ol className="buying-steps">
+                {[
+                  [t("Chọn sản phẩm", "Choose a product"), t("Kiểm tra nền tảng, khu vực kích hoạt và yêu cầu hệ thống.", "Review the platform, activation region and system requirements.")],
+                  [t("Đăng nhập & đặt hàng", "Sign in & order"), t("Chọn số lượng, thêm vào giỏ hàng và kiểm tra lại đơn.", "Choose quantity, add to cart and review your order.")],
+                  [t("Thanh toán", "Pay"), t("Kiểm tra tổng tiền và chọn phương thức thanh toán đang khả dụng.", "Review the total and select an available payment method.")],
+                  [t("Nhận license", "Receive your license"), t("Vào Lịch sử mua hàng. Khi đơn hoàn tất, chọn tab License của tôi để xem mã.", "Track Orders. Once completed, open My Licenses to access your code.")],
+                  [t("Kích hoạt sản phẩm", "Activate your product"), t("Hiển thị mã khi sẵn sàng và kích hoạt trên đúng nền tảng. Nếu lỗi, tạo ticket hỗ trợ.", "Reveal the code when ready and redeem it on the correct platform. Open a support ticket if needed.")],
+                ].map(([title, description]) => <li key={title}><div><strong>{title}</strong><p>{description}</p></div></li>)}
+              </ol>
+              <aside className="buying-warning"><strong>⚠ {t("Lưu ý trước khi hiển thị key", "Before revealing a key")}</strong><p>{t("Sau khi hiển thị mã, đơn hàng không còn đủ điều kiện hoàn tiền thông thường. Nếu key lỗi, hãy liên hệ hỗ trợ để được xác minh.", "After revealing a code, ordinary refunds are no longer available. Contact support for verification if the key is defective.")}</p></aside>
+            </>
           )}
           <button className="btn dialog-ok" onClick={() => setModal(null)}>
             {t("Đã hiểu", "Got it")}

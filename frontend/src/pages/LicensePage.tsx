@@ -1,3 +1,4 @@
+import { PagedRows } from "../components/PagedRows";
 import { inventoryRows, stockLevel, stockValuation } from "./inventoryMetrics";
 import { InventoryReplacementHistory } from "./InventoryReplacementHistory";
 import { vnd } from "../components/format";
@@ -8,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { SupplierIntegration } from "./SupplierIntegration";
 import { SupplierDirectory } from "./SupplierDirectory";
-import { previewLicenseFile, downloadLicenseTemplate } from "./licenseFilePreview";
+import { previewLicenseFile } from "./licenseFilePreview";
 import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
@@ -496,9 +497,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
     <div className="container license-workspace">
       <h1>{isInventory ? "Quản lý kho License" : isImport ? "Nhập kho License" : isHistory ? "Lịch sử kho & nhập hàng" : "Quản lý nhà cung cấp"}</h1>
 
-      <p className="muted">
-        {isInventory ? "Theo dõi tồn kho và trạng thái license." : isImport ? "Nhập key cho sản phẩm đang mở bán trong Catalog." : isHistory ? "Theo dõi các lô nhập kho, đơn API nhà cung cấp và lịch sử đổi key." : "Quản lý nguồn nhập hàng và các kết nối API đã tích hợp."}
-      </p>
+
 
       {isInventory && <div className="grid admin-summary license-summary">
         <div className="card">
@@ -544,8 +543,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
         className="card admin-form"
         onSubmit={handleImport}
       >
-        <h2>Nhập lô License Key từ file (CSV / TXT)</h2>
-        <p className="muted">Chức năng nhập tay từng key đã được tắt để đảm bảo kiểm toán lô hàng. Vui lòng chọn nguồn hàng và tải lên file CSV/TXT từ nhà cung cấp, hoặc nhập qua API tại mục Nhà cung cấp.</p>
+        <h2>Nhập key từ file (CSV / TXT)</h2>
 
         <fieldset disabled={busy || loading}>
           <div className="license-form">
@@ -555,7 +553,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                 {sources.filter(s => s.isActive).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
               {sourcesError && <span role="alert">{sourcesError}</span>}
-              <NavLink to="/licenses/suppliers">Quản lý / thêm nhà cung cấp</NavLink>
             </label>
             <label>Mã lô / chứng từ (không bắt buộc)<input maxLength={120} value={sourceRef} onChange={e => setSourceRef(e.target.value)} /></label>
             <label>Giá nhập một key (VND, không bắt buộc)<input type="number" min="0" max="1000000000000" step="0.01" value={unitCost} onChange={e => setUnitCost(e.target.value)} /></label>
@@ -570,7 +567,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
               </select>
             </label>
             <label className="license-test-toggle"><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} disabled={!!mockRequest || mockBusy || integrationBusy} /> Hiện sản phẩm kiểm thử (theo tên/slug)</label>
-            <p className="muted">Nguồn: Catalog Service · {filteredProducts.length} sản phẩm phù hợp.</p>
             {selectedProduct && <p className="muted">Tồn kho nội bộ: {selectedInventory?.available ?? 0} key khả dụng.</p>}
             {!selectedProduct && productId && (
               <p className="muted">
@@ -594,12 +590,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                     onClick={() => fileInputRef.current?.click()}>Chọn file từ máy</button>
                   <span className="muted">CSV, TXT · Tối đa 1 MB · 1.000 key</span>
                 </div>
-                <div className="license-file-templates">
-                  <span className="muted">Chưa có file đúng định dạng?</span>
-                  <button type="button" className="license-file-link" onClick={() => downloadLicenseTemplate(true)}>↓ Mẫu CSV</button>
-                  <button type="button" className="license-file-link" onClick={() => downloadLicenseTemplate(false)}>↓ Mẫu TXT</button>
-                </div>
-                <small className="muted">CSV: một cột license_key. TXT: mỗi dòng một key. File mẫu chỉ chứa key DEMO.</small>
                 {file && <div className="license-file-selected">
                   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6" /></svg>
                   <div className="license-file-name"><strong>{file.name}</strong><small className="muted">{Math.ceil(file.size / 1024)} KB</small></div>
@@ -635,7 +625,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
               >
                 {busy
                   ? "Đang xử lý..."
-                  : "Nhập lô key vào kho"}
+                  : "Nhập kho License"}
               </button>
             </div>
           </div>
@@ -685,7 +675,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
       {isSupplier && <SupplierDirectory products={products} refreshVersion={refreshVersion} />}
       {isSupplier && <section className="card admin-form">
         <h2>Tích hợp nhà cung cấp tùy chọn — Kinguin</h2>
-        <p className="muted">Nhập kho TXT/CSV là luồng chính. Kinguin chỉ dùng khi được bật trong môi trường triển khai; Mock không sử dụng tiền thật và không phải key kích hoạt thật.</p>
         <div className="supplier-actions">
           <button type="button" className="btn btn-secondary" disabled={integrationBusy || mockBusy || !!mockRequest} onClick={() => setShowKinguin(v => !v)}>{showKinguin ? "Ẩn công cụ Kinguin" : "Mở công cụ Kinguin"}</button>
           <NavLink className="btn btn-secondary" to="/licenses/history?tab=kinguin">Xem lịch sử đơn API →</NavLink>
@@ -787,7 +776,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
 
         {historyTab === "batches" && <section className="card admin-table-container">
           <h2>Lịch sử nhập kho</h2>
-          <p className="muted">200 lô gần nhất (thủ công, CSV/TXT và Auto Import); giá vốn chỉ tính trên số key nhập thành công. Không hiển thị key.</p>
           <label>Lọc nguồn hàng<input value={batchFilter} onChange={e => setBatchFilter(e.target.value)} placeholder="Tên nhà cung cấp" /></label>
           {batchError && <p role="alert">{batchError}</p>}
           <div style={{overflowX: "auto"}}><table className="admin-table"><thead><tr><th>Thời gian / mã lô</th><th>Nguồn hàng</th><th>Sản phẩm</th><th>Phương thức</th><th>Nhập / trùng / lỗi</th><th>Giá vốn (VND)</th><th>Chứng từ</th></tr></thead><tbody>
@@ -859,7 +847,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           <div className="card"><h2>Giá vốn tồn khả dụng đã biết</h2><strong>{loading ? "—" : vnd(stockCost)}</strong></div>
           <div className="card"><h2>Key chưa có giá vốn</h2><strong>{loading ? "—" : unknownCost}</strong></div>
         </div>
-        <p className="muted">Cảnh báo cho sản phẩm đang mở bán, kể cả chưa nhập key. Giá vốn chỉ tính key khả dụng có giá nhập đã ghi nhận.</p>
         <label>Ngưỡng cảnh báo <select value={lowThreshold} onChange={e => setLowThreshold(Number(e.target.value))}>{[1,3,5,10,20].map(n => <option key={n} value={n}>{n} key</option>)}</select></label>
       </section>
       <div className="card admin-table-container">
@@ -882,8 +869,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
 
         <label>Tìm trong kho <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên hoặc mã sản phẩm" /></label>
         <label>Trạng thái tồn kho <select value={stockFilter} onChange={e => setStockFilter(e.target.value)}><option value="all">Tất cả</option><option value="low">Sắp hết</option><option value="empty">Hết hàng</option><option value="ok">Đủ hàng</option></select></label>
-        <label><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} /> Hiện sản phẩm kiểm thử</label>
-        <p className="muted">Biên gộp dự kiến = giá bán hiện tại × số key có giá vốn − giá vốn tương ứng; không phải lợi nhuận thực tế, chưa tính phí và hoàn tiền.</p>
+        <label className="license-test-toggle"><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} /> Hiện sản phẩm kiểm thử</label>
         {loading ? (
           <p className="muted">Đang tải tồn kho...</p>
         ) : filteredInventory.length === 0 ? (
@@ -891,7 +877,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
             Không tìm thấy tồn kho phù hợp.
           </p>
         ) : (
-          <table className="admin-table">
+          <PagedRows key={JSON.stringify([search,stockFilter,showTestProducts,lowThreshold])} rows={filteredInventory} render={pageRows => <div className="staff-table-scroll"><table className="admin-table">
             <thead>
               <tr>
                 <th>Sản phẩm</th>
@@ -905,7 +891,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
             </thead>
 
             <tbody>
-              {filteredInventory.map((item) => {
+              {pageRows.map((item) => {
                 const valuation = stockValuation(item, products.find(p => p.id === item.productId)?.price);
                 const level = stockLevel(item.available, lowThreshold);
                 return (
@@ -950,7 +936,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                 </tr>
               ); })}
             </tbody>
-          </table>
+          </table></div>} />
         )}
       </div>
 
@@ -966,7 +952,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           </p>
         )}
 
-        <p className="muted">Key lỗi chưa cấp phát có thể được vô hiệu hóa để ngừng bán. Key đã giao phải xử lý qua yêu cầu hỗ trợ; không vô hiệu hóa trực tiếp.</p>
         <label>Trạng thái <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">Tất cả</option><option value="AVAILABLE">Khả dụng</option><option value="ASSIGNED">Đã cấp phát</option><option value="DISABLED">Vô hiệu hóa</option></select></label>
         {detailError && (
           <div className="alert">{detailError}</div>
@@ -986,12 +971,8 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           )
         ) : (
           <>
-            <p className="muted">
-              Hiển thị {filteredLicenses.length} bản ghi,
-              tối đa 1.000 Key.
-            </p>
 
-            <table className="admin-table">
+            <PagedRows key={JSON.stringify([productId,statusFilter])} rows={filteredLicenses} render={pageRows => <div className="staff-table-scroll"><table className="admin-table">
               <thead>
                 <tr>
                   <th>License ID</th>
@@ -1004,7 +985,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
               </thead>
 
               <tbody>
-                {filteredLicenses.map((license) => (
+                {pageRows.map((license) => (
                   <tr key={license.id}>
                     <td>
                       <code title={license.id}>
@@ -1062,7 +1043,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>} />
           </>
         )}
       </div>

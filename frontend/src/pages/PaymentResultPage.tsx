@@ -230,7 +230,7 @@ export function PaymentResultPage() {
             {["PAID", "COMPLETED", "REFUNDING", "REFUNDED"].includes(order.status) && (
               <p style={{ marginTop: 12 }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setReceipt(buildOrderReceipt(order, productName))}>
-                  Xem chứng từ giao dịch
+                  Xem chi tiết thanh toán
                 </button>
               </p>
             )}

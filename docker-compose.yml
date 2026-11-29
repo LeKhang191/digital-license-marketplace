@@ -74,7 +74,6 @@ services:
       context: .
       dockerfile: services/catalog-service/Dockerfile
     environment:
-      GameMetadata__Provider: ${GAME_METADATA_PROVIDER:-Steam}
       Igdb__ClientId: ${IGDB_CLIENT_ID:-}
       Igdb__ClientSecret: ${IGDB_CLIENT_SECRET:-}
       ConnectionStrings__CatalogDb: "Host=postgres;Port=5432;Database=catalog_db;Username=app;Password=${DB_PASSWORD}"

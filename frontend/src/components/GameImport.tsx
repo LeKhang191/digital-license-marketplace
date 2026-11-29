@@ -8,6 +8,7 @@ function importError(error: unknown): string {
     const messages: Record<string, string> = {
       METADATA_CONFIG: "Máy chủ chưa cấu hình đúng nguồn metadata hoặc thông tin IGDB. Kiểm tra cấu hình Catalog.",
       METADATA_AUTH: "Nguồn metadata từ chối xác thực. Kiểm tra Client ID, Client Secret và quyền IGDB.",
+      METADATA_QUERY: "IGDB từ chối truy vấn dữ liệu. Kiểm tra log Catalog Service.",
       METADATA_RATE_LIMIT: "Nguồn metadata đang giới hạn lượt gọi. Thử lại sau.",
       METADATA_TIMEOUT: "Nguồn metadata phản hồi quá lâu. Kiểm tra kết nối từ máy chủ Catalog.",
       METADATA_UNAVAILABLE: "Không kết nối được nguồn metadata. Kiểm tra log Catalog, cấu hình và mạng.",
@@ -16,9 +17,9 @@ function importError(error: unknown): string {
     if (error.status === 400) return "Steam App ID, URL hoặc giá bán không hợp lệ.";
     if (error.status === 401) return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
     if (error.status === 403) return "Tài khoản không có quyền nhập sản phẩm.";
-    if (error.status === 404) return "Không tìm thấy game phù hợp với Steam App ID này.";
+    if (error.status === 404) return "IGDB chưa có ánh xạ game duy nhất cho Steam App ID này.";
     if (error.status === 409) return "Game này đã có trong danh mục. Hãy tìm và chỉnh sửa sản phẩm hiện có.";
-    if (error.status === 503) return "Nguồn metadata tạm không khả dụng. Kiểm tra kết nối và cấu hình IGDB/Steam trên máy chủ.";
+    if (error.status === 503) return "Nguồn metadata tạm không khả dụng. Kiểm tra kết nối và cấu hình Twitch/IGDB trên máy chủ.";
   }
   return error instanceof Error ? error.message : "Không thể nhập metadata.";
 }
@@ -51,8 +52,8 @@ export function GameImport({ onImported }: { onImported: () => void }) {
   }
 
   return <section className="card steam-import" aria-busy={Boolean(busy)}>
-    <h2>Nhập game từ Steam / IGDB</h2>
-    <p className="muted">Chỉ nhập thông tin game, không mua key. Sản phẩm mới mặc định ẩn.</p>
+    <h2>Nhập game từ Twitch / IGDB</h2>
+    <p className="muted">Dữ liệu và ảnh lấy từ IGDB. Steam App ID chỉ dùng để tra cứu. Sản phẩm mới mặc định ẩn, không mua key.</p>
     <form className="game-import-search" onSubmit={e => { e.preventDefault(); void action(false); }}>
       <label>Steam App ID hoặc URL
         <input required maxLength={500} value={app} onChange={e => { setApp(e.target.value); setPreview(null); setError(""); setMessage(""); }} placeholder="VD: 730 hoặc https://store.steampowered.com/app/730/" disabled={Boolean(busy)} />

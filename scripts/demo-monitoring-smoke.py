@@ -62,16 +62,31 @@ try:
 except (OSError,ValueError) as exc:
     print('[FAIL] Grafana health:',type(exc).__name__); errors+=1
 # Direct internal request through existing Prometheus container. No exposed app admin ports.
+# Resolve the live container address on a shared Docker network, rather than
+# depending on BusyBox wget's DNS resolver (which may differ from Prometheus).
+def service_networks(service):
+    ids=subprocess.check_output(['docker','compose','ps','-q',service],cwd=ROOT,timeout=15,text=True).split()
+    if len(ids)!=1: raise ValueError(f'{service}: expected one running container')
+    raw=subprocess.check_output(['docker','inspect','--format','{{json .NetworkSettings.Networks}}',ids[0]],cwd=ROOT,timeout=15)
+    return json.loads(raw)
+def internal_ipv4(service):
+    source=service_networks('prometheus')
+    target=service_networks(service)
+    shared=[n for n in sorted(source.keys() & target.keys()) if source[n].get('IPAddress') and target[n].get('IPAddress')]
+    backend=[n for n in shared if n=='backend' or n.endswith('_backend')]
+    chosen=backend if backend else shared
+    if len(chosen)!=1: raise ValueError(f'{service}: expected one shared backend IPv4 network')
+    return target[chosen[0]]['IPAddress']
 os.umask(0o077); args.output.mkdir(parents=True,exist_ok=True)
 for service in sorted(SERVICES-{'gateway','notification'}):
     try:
-        raw=subprocess.check_output(['docker','compose','exec','-T','prometheus','wget','-qO-',f'http://{service}:9091/openapi/v1.json'],cwd=ROOT,timeout=30)
+        raw=subprocess.check_output(['docker','compose','exec','-T','prometheus','wget','-qO-',f'http://{internal_ipv4(service)}:9091/openapi/v1.json'],cwd=ROOT,timeout=30)
         data=json.loads(raw); paths=data.get('paths',{})
         if not data.get('openapi') or not paths: raise ValueError('empty OpenAPI')
         (args.output/(service+'.json')).write_text(json.dumps(data,indent=2)+'\n')
         print('[PASS]',service,'OpenAPI paths:',len(paths))
     except (subprocess.SubprocessError,ValueError,OSError) as exc:
-        print('[FAIL]',service,'OpenAPI:',type(exc).__name__); errors+=1
+        print('[FAIL]',service,'OpenAPI:',type(exc).__name__,str(exc)); errors+=1
 print('OpenAPI evidence directory:',args.output)
 print('SMOKE ERRORS:',errors)
 sys.exit(int(errors>0))

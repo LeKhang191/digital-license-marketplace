@@ -21,7 +21,7 @@ public sealed class SteamMetadataProvider(HttpClient http, IgdbMetadataProvider 
 
     public async Task<SteamMetadata?> FetchAsync(int id, CancellationToken ct)
     {
-        if (config["GameMetadata:Provider"]?.Equals("Igdb", StringComparison.OrdinalIgnoreCase) == true)
+        if (config["GameMetadata:Provider"]?.Trim().Equals("Igdb", StringComparison.OrdinalIgnoreCase) == true)
             return await igdb.FetchAsync(id, ct);
         SteamMetadata? result;
         try { result = await FetchSteamAsync(id, ct); }

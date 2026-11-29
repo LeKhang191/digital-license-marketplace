@@ -30,6 +30,7 @@ import type { CustomerLicense, Order, Product } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import { RefreshButton } from "../components/RefreshButton";
 import { vnd } from "../components/format";
+import { SUPPORT_GROUPS, groupForCategory, isOtherTopic, type SupportGroupId } from "./supportTopics";
 import { useLanguage } from "../i18n/LanguageContext";
 
 const STATUS_META: Record<
@@ -86,8 +87,11 @@ export function SupportPage() {
   const [params] = useSearchParams();
 
   const [categories, setCategories] = useState<SupportCategory[]>([]);
+  const [categoryLoading, setCategoryLoading] = useState(true);
+  const [categoryError, setCategoryError] = useState("");
   const [tickets, setTickets] = useState<SupportTicketSummary[]>([]);
   const [totalTickets, setTotalTickets] = useState(0);
+  const [ticketPage, setTicketPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [loadingList, setLoadingList] = useState(true);
@@ -99,15 +103,14 @@ export function SupportPage() {
   const [detailError, setDetailError] = useState("");
 
   // Customer create form state
-  const [viewTab, setViewTab] = useState<"create" | "tickets">(() =>
-    params.get("orderId") || params.get("category") ? "create" : "create",
-  );
+  const [viewTab, setViewTab] = useState<"create" | "tickets">("create");
   const [orders, setOrders] = useState<Order[]>([]);
   const [licenses, setLicenses] = useState<CustomerLicense[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [category, setCategory] = useState(
-    () => (params.get("category") || "REFUND_REQUEST").toUpperCase(),
+    () => (params.get("category") || "").toUpperCase(),
   );
+  const [topicGroup, setTopicGroup] = useState<SupportGroupId | "">(() => groupForCategory(category));
   const [orderId, setOrderId] = useState(() => params.get("orderId") || "");
   const [licenseId, setLicenseId] = useState(() => params.get("licenseId") || "");
   const [subject, setSubject] = useState("");
@@ -131,10 +134,15 @@ export function SupportPage() {
   const refundPollRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
+    let active = true;
+    setCategoryLoading(true);
+    setCategoryError("");
     listSupportCategories()
-      .then((cats) => setCategories(cats))
-      .catch(() => {});
-  }, []);
+      .then(cats => { if (active) setCategories(cats); })
+      .catch(() => { if (active) { setCategories([]); setCategoryError("Không tải được danh mục hỗ trợ. Bấm Làm mới để thử lại."); } })
+      .finally(() => { if (active) setCategoryLoading(false); });
+    return () => { active = false; };
+  }, [refreshTick]);
 
   useEffect(() => {
     if (!ready || !authenticated || !isCustomer) return;
@@ -162,13 +170,16 @@ export function SupportPage() {
     listSupportTickets({
       status: statusFilter || undefined,
       category: categoryFilter || undefined,
-      page: 1,
+      page: ticketPage,
       pageSize: 50,
     })
       .then((res) => {
         if (!active) return;
         setTickets(res.items);
         setTotalTickets(res.total);
+        if (ticketPage > Math.max(1, Math.ceil(res.total / 50))) {
+          setTicketPage(Math.max(1, Math.ceil(res.total / 50)));
+        }
         setSelectedId((prev) => {
           if (prev && res.items.some((x) => x.id === prev)) return prev;
           return res.items[0]?.id ?? "";
@@ -183,7 +194,9 @@ export function SupportPage() {
     return () => {
       active = false;
     };
-  }, [ready, authenticated, statusFilter, categoryFilter, refreshTick]);
+  }, [ready, authenticated, statusFilter, categoryFilter, ticketPage, refreshTick]);
+
+  useEffect(() => { setReplyText(""); }, [selectedId]);
 
   useEffect(() => {
     clearTimeout(refundPollRef.current);
@@ -197,6 +210,8 @@ export function SupportPage() {
 
     if (!ready || !authenticated || !selectedId) {
       setDetail(null);
+      setLoadingDetail(false);
+      setDetailError("");
       return;
     }
 
@@ -300,17 +315,20 @@ export function SupportPage() {
     (l) => Boolean(l.isRevealed || l.revealedAtUtc),
   );
 
-  function pickScenario(scenario: "unrevealed" | "revealed") {
+  function selectTopic(code: string) {
+    setCategory(code);
+    setTopicGroup(groupForCategory(code));
     setCreateError("");
     setCreateSuccess("");
-    if (scenario === "unrevealed") {
-      setCategory("REFUND_REQUEST");
-      setLicenseId("");
-      if (!subject) setSubject("Yêu cầu hoàn tiền đơn hàng chưa mở key");
-    } else {
-      setCategory("INVALID_KEY");
-      if (!subject) setSubject("Báo cáo key lỗi / không kích hoạt được");
-    }
+    setLicenseId("");
+    // Keep an order reference only if the user explicitly selects it again.
+    setOrderId("");
+  }
+
+  function selectGroup(group: SupportGroupId) {
+    if (group === topicGroup) return;
+    selectTopic(group === "other" ? "OTHER" : "");
+    setTopicGroup(group);
   }
 
   async function handleCreateTicket(e: FormEvent<HTMLFormElement>) {
@@ -319,11 +337,19 @@ export function SupportPage() {
     setCreateError("");
     setCreateSuccess("");
 
-    if (selectedCategory?.requiresOrder && !orderId) {
+    if (!selectedCategory || categoryLoading || categoryError || groupForCategory(category) !== topicGroup) {
+      setCreateError("Vui lòng chọn nhóm và vấn đề cần hỗ trợ.");
+      return;
+    }
+    if (orderId && !eligibleOrders.some(o => o.id === orderId)) {
+      setCreateError("Đơn hàng đã chọn không phù hợp với vấn đề này.");
+      return;
+    }
+    if (selectedCategory.requiresOrder && !orderId) {
       setCreateError("Vui lòng chọn đơn hàng liên quan.");
       return;
     }
-    if (selectedCategory?.requiresLicense && !licenseId) {
+    if (selectedCategory.requiresLicense && !selectedOrderLicenses.some(l => l.id === licenseId)) {
       setCreateError("Vui lòng chọn License Key gặp sự cố.");
       return;
     }
@@ -340,7 +366,7 @@ export function SupportPage() {
     try {
       const created = await createSupportTicket({
         orderId: orderId || null,
-        licenseId: licenseId || null,
+        licenseId: selectedCategory.requiresLicense ? licenseId : null,
         category,
         subject: subject.trim(),
         description: description.trim(),
@@ -351,6 +377,9 @@ export function SupportPage() {
       setSubject("");
       setDescription("");
       setSelectedId(created.id);
+      setStatusFilter("");
+      setCategoryFilter("");
+      setTicketPage(1);
       setViewTab("tickets");
       setRefreshTick((v) => v + 1);
     } catch (err) {
@@ -589,6 +618,7 @@ export function SupportPage() {
 
   return (
     <div className="container">
+      {createSuccess && viewTab === "tickets" && <div className="alert-success" role="status">{createSuccess}</div>}
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
         <div>
           <h1 style={{ marginBottom: 4 }}>
@@ -610,6 +640,7 @@ export function SupportPage() {
         </div>
         <RefreshButton
           loading={loadingList}
+          disabled={actionBusy || creating}
           onClick={() => setRefreshTick((v) => v + 1)}
         />
       </div>
@@ -635,66 +666,41 @@ export function SupportPage() {
 
       {isCustomer && viewTab === "create" && (
         <section className="card" style={{ marginBottom: 24 }}>
-          <h2>Chọn trường hợp hoàn tiền hoặc chủ đề hỗ trợ</h2>
-
-          <div className="support-scenarios">
-            <button
-              type="button"
-              className={`support-scenario-card ${category === "REFUND_REQUEST" ? "active" : ""}`}
-              onClick={() => pickScenario("unrevealed")}
-            >
-              <span className="license-status available">Trường hợp 1 · Chưa mở key</span>
-              <h3>Hoàn tiền đơn đã mua &amp; chưa xem key</h3>
-              <p className="muted">
-                Áp dụng trong <strong>7 ngày</strong> kể từ lúc thanh toán, <strong>100% key chưa mở xem</strong>. Khi <strong>Kiểm toán giao dịch</strong> xác nhận, hệ thống tự động hoàn 100% tiền về <strong>Ví DLM</strong> và thu hồi key về kho.
-              </p>
-            </button>
-
-            <button
-              type="button"
-              className={`support-scenario-card ${category === "INVALID_KEY" || category === "KEY_ALREADY_USED" ? "active" : ""}`}
-              onClick={() => pickScenario("revealed")}
-            >
-              <span className="license-status assigned">Trường hợp 2 · Đã xem key</span>
-              <h3>Hoàn tiền / Đổi key khi đã xem key (Key lỗi)</h3>
-              <p className="muted">
-                Áp dụng khi key đã mở xem nhưng báo lỗi hoặc đã có người dùng trên Steam. Phiếu chuyển tới <strong>Điều phối kho License</strong> để xác minh (và gửi nhà cung cấp qua Jira nếu cần), sau đó <strong>đổi key mới</strong> hoặc <strong>hoàn tiền về Ví DLM</strong>.
-              </p>
-            </button>
-          </div>
-
-          <h3 style={{ marginTop: 22, marginBottom: 10 }}>Tất cả chủ đề hỗ trợ (tự động gửi đúng người phụ trách)</h3>
-          <div className="support-category-grid">
-            {categories.map((cat) => (
-              <button
-                key={cat.code}
-                type="button"
-                className={`support-cat-card ${category === cat.code ? "active" : ""}`}
-                onClick={() => {
-                  setCategory(cat.code);
-                  setCreateError("");
-                  if (!cat.requiresLicense) setLicenseId("");
-                  if (!cat.requiresOrder) setOrderId("");
-                }}
-              >
-                <div className="support-cat-top">
-                  <strong>{cat.label}</strong>
-                  <span className="support-role-chip">→ {cat.assignedRoleLabel}</span>
+          <h2>Gửi yêu cầu hỗ trợ</h2>
+          <p className="muted">Chọn một nhóm và một vấn đề cho mỗi phiếu. Nếu không có lựa chọn phù hợp, chọn Khác và mô tả.</p>
+          <form className="license-form support-create-form" onSubmit={handleCreateTicket}>
+            <fieldset disabled={creating || categoryLoading || Boolean(categoryError)}>
+              <legend>1. Nhóm vấn đề</legend>
+              <div className="support-group-grid">
+                {SUPPORT_GROUPS.map(group => (
+                  <label className={`support-topic-option ${topicGroup === group.id ? "active" : ""}`} key={group.id}>
+                    <input type="radio" name="support-group" checked={topicGroup === group.id} onChange={() => selectGroup(group.id)} required />
+                    <strong>{group.label}</strong>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {categoryLoading && <p role="status" className="muted">Đang tải danh mục hỗ trợ...</p>}
+            {categoryError && <p role="alert" className="alert">{categoryError}</p>}
+            {topicGroup && topicGroup !== "other" && !categoryLoading && !categoryError && (
+              <fieldset disabled={creating}>
+                <legend>2. Vấn đề cụ thể</legend>
+                <div className="support-issue-list">
+                  {SUPPORT_GROUPS.find(g => g.id === topicGroup)?.codes.map(code => categoryMap[code]).filter(Boolean).map(cat => (
+                    <label key={cat.code} className={`support-topic-option ${category === cat.code ? "active" : ""}`}>
+                      <input type="radio" name="support-issue" checked={category === cat.code} onChange={() => selectTopic(cat.code)} required />
+                      <span><strong>{isOtherTopic(cat.code) ? "Khác" : cat.label}</strong><small>{cat.description}</small></span>
+                    </label>
+                  ))}
                 </div>
-                <p className="muted">{cat.description}</p>
-              </button>
-            ))}
-          </div>
-
-          <form className="license-form" style={{ marginTop: 20 }} onSubmit={handleCreateTicket}>
+              </fieldset>
+            )}
             {selectedCategory && (
               <div className="support-route-hint">
-                Bộ phận tiếp nhận tự động:{" "}
-                <strong>{selectedCategory.assignedRoleLabel}</strong>{" "}
-                (<code>{selectedCategory.assignedRole}</code>)
+                Bộ phận tiếp nhận hiện tại: <strong>{selectedCategory.assignedRoleLabel}</strong>.
               </div>
             )}
-
+            {selectedCategory && <>
             {(selectedCategory?.requiresOrder || orders.length > 0) && (
               <label>
                 Đơn hàng liên quan{" "}
@@ -743,9 +749,9 @@ export function SupportPage() {
                   type="button"
                   className="btn btn-secondary"
                   style={{ marginLeft: 8, padding: "4px 10px" }}
-                  onClick={() => pickScenario("revealed")}
+                  onClick={() => { setCategory("INVALID_KEY"); setTopicGroup("key"); setLicenseId(""); setCreateError(""); }}
                 >
-                  Chuyển sang Báo key lỗi (Trường hợp 2)
+                  Chuyển sang Báo key lỗi
                 </button>
               </div>
             )}
@@ -785,7 +791,7 @@ export function SupportPage() {
             </label>
 
             <label>
-              Mô tả chi tiết
+              {isOtherTopic(category) ? "Mô tả vấn đề khác (bắt buộc)" : "Mô tả chi tiết"}
               <textarea
                 required
                 rows={4}
@@ -805,11 +811,12 @@ export function SupportPage() {
               />
             </label>
 
+            </>}
             {createError && <div className="alert" role="alert">{createError}</div>}
             {createSuccess && <div className="alert-success" role="status">{createSuccess}</div>}
 
             <div className="row">
-              <button type="submit" className="btn" disabled={creating}>
+              <button type="submit" className="btn" disabled={creating || categoryLoading || Boolean(categoryError) || !selectedCategory}>
                 {creating ? "Đang gửi phiếu..." : "Gửi phiếu hỗ trợ"}
               </button>
             </div>
@@ -824,7 +831,8 @@ export function SupportPage() {
               <select
                 aria-label="Lọc theo trạng thái"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                disabled={actionBusy}
+                onChange={(e) => { setStatusFilter(e.target.value); setTicketPage(1); }}
                 style={{ flex: 1 }}
               >
                 <option value="">Tất cả trạng thái</option>
@@ -836,7 +844,8 @@ export function SupportPage() {
               <select
                 aria-label="Lọc theo chủ đề"
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
+                disabled={actionBusy}
+                onChange={(e) => { setCategoryFilter(e.target.value); setTicketPage(1); }}
                 style={{ flex: 1 }}
               >
                 <option value="">Tất cả chủ đề</option>
@@ -865,6 +874,7 @@ export function SupportPage() {
                     key={t.id}
                     type="button"
                     className={`support-ticket-item ${selectedId === t.id ? "active" : ""}`}
+                    disabled={actionBusy || loadingList}
                     onClick={() => setSelectedId(t.id)}
                   >
                     <div className="row" style={{ justifyContent: "space-between", gap: 6 }}>
@@ -887,16 +897,21 @@ export function SupportPage() {
                 );
               })}
             </div>
+            {totalTickets > 50 && <nav className="row support-pagination" aria-label="Trang phiếu hỗ trợ">
+              <button type="button" className="btn btn-secondary" disabled={ticketPage <= 1 || loadingList || actionBusy} onClick={() => setTicketPage(p => p - 1)}>Trước</button>
+              <span className="muted">{ticketPage}/{Math.ceil(totalTickets / 50)}</span>
+              <button type="button" className="btn btn-secondary" disabled={ticketPage >= Math.ceil(totalTickets / 50) || loadingList || actionBusy} onClick={() => setTicketPage(p => p + 1)}>Sau</button>
+            </nav>}
           </aside>
 
           <section className="card support-detail-panel">
             {detailError && <div className="alert">{detailError}</div>}
             {loadingDetail && <p className="muted">Đang tải chi tiết phiếu...</p>}
-            {!loadingDetail && !detail && (
+            {!loadingDetail && !detailError && (!detail || detail.id !== selectedId) && (
               <p className="muted">Chọn một phiếu ở cột bên trái để xem chi tiết và trao đổi.</p>
             )}
 
-            {detail && (
+            {detail && detail.id === selectedId && !loadingDetail && !detailError && (
               <>
                 <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
                   <div>

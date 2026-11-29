@@ -8,7 +8,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Catalog.Api.Application.Services;
 
-public sealed class IgdbMetadataProvider(HttpClient http, IConfiguration config, IMemoryCache cache)
+public sealed class IgdbMetadataProvider(HttpClient http, IConfiguration config, IMemoryCache cache, ILogger<IgdbMetadataProvider> log)
 {
     private string ClientId => config["Igdb:ClientId"] ?? "";
     private string Secret => config["Igdb:ClientSecret"] ?? "";
@@ -23,6 +23,8 @@ public sealed class IgdbMetadataProvider(HttpClient http, IConfiguration config,
             ["client_id"] = ClientId, ["client_secret"] = Secret, ["grant_type"] = "client_credentials"
         });
         using var response = await http.PostAsync("https://id.twitch.tv/oauth2/token", content, ct);
+        if (!response.IsSuccessStatusCode)
+            log.LogWarning("IGDB OAuth failed: HTTP {Status}", (int)response.StatusCode);
         response.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         var token = Str(doc.RootElement, "access_token");
@@ -35,16 +37,27 @@ public sealed class IgdbMetadataProvider(HttpClient http, IConfiguration config,
 
     private async Task<JsonElement> QueryAsync(string endpoint, string query, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.igdb.com/v4/" + endpoint);
-        request.Headers.Add("Client-ID", ClientId);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await TokenAsync(ct));
-        request.Content = new StringContent(query, Encoding.UTF8, "text/plain");
-        using var response = await http.SendAsync(request, ct);
-        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) cache.Remove("igdb-app-token");
-        response.EnsureSuccessStatusCode();
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-        if (doc.RootElement.ValueKind != JsonValueKind.Array) throw new JsonException("Expected IGDB array");
-        return doc.RootElement.Clone();
+        // A cached OAuth token may be revoked before its expiry. Refresh once on 401.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.igdb.com/v4/" + endpoint);
+            request.Headers.Add("Client-ID", ClientId);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await TokenAsync(ct));
+            request.Content = new StringContent(query, Encoding.UTF8, "text/plain");
+            using var response = await http.SendAsync(request, ct);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                cache.Remove("igdb-app-token");
+                if (attempt == 0) continue;
+            }
+            if (!response.IsSuccessStatusCode)
+                log.LogWarning("IGDB endpoint {Endpoint} failed: HTTP {Status}", endpoint, (int)response.StatusCode);
+            response.EnsureSuccessStatusCode();
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) throw new JsonException("Expected IGDB array");
+            return doc.RootElement.Clone();
+        }
+        throw new HttpRequestException("IGDB authorization failed", null, System.Net.HttpStatusCode.Unauthorized);
     }
 
     public async Task<SteamMetadata?> FetchAsync(int appId, CancellationToken ct)

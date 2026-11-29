@@ -3,7 +3,7 @@ import { config } from "../config";
 import { getToken } from "../auth/keycloak";
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }
@@ -43,16 +43,18 @@ export async function api<T>(
 
   if (!res.ok) {
     let message = `Lỗi ${res.status}`;
+    let code: string | undefined;
 
     try {
       const body = await res.json();
 
       message = body.error ?? body.title ?? message;
+      if (typeof body.code === "string") code = body.code;
     } catch {
       // Response is not JSON.
     }
 
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, code);
   }
 
   return res.status === 204

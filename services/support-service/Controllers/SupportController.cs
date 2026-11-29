@@ -92,6 +92,21 @@ public sealed class SupportController(
             "Hỏi đáp về cấu hình, khu vực kích hoạt hoặc góp ý chỉnh sửa thông tin game trên cửa hàng.",
             "catalog_manager", "Quản lý danh mục",
             false, false, "NONE"),
+        new("KEY_OTHER",
+            "Khác — vấn đề về key",
+            "Mô tả vấn đề về key chưa có trong danh sách. Không tự động đổi key hoặc hoàn tiền.",
+            "license_coordinator", "Điều phối kho License",
+            false, false, "NONE"),
+        new("PAYMENT_OTHER",
+            "Khác — vấn đề thanh toán",
+            "Mô tả vấn đề giao dịch chưa có trong danh sách. Không tự động hoàn tiền.",
+            "transaction_auditor", "Kiểm toán giao dịch",
+            false, false, "NONE"),
+        new("CATALOG_OTHER",
+            "Khác — vấn đề sản phẩm",
+            "Mô tả vấn đề sản phẩm chưa có trong danh sách.",
+            "catalog_manager", "Quản lý danh mục",
+            false, false, "NONE"),
         new("OTHER",
             "Vấn đề hỗ trợ khác",
             "Các yêu cầu hỗ trợ chung khác không thuộc nhóm trên.",
@@ -161,7 +176,8 @@ public sealed class SupportController(
                 => status == "PAID" ||
                    status == "COMPLETED",
 
-            "WALLET_TOPUP_ISSUE" or "CATALOG_INFO" or "OTHER" => true,
+            "WALLET_TOPUP_ISSUE" or "CATALOG_INFO" or "KEY_OTHER" or
+            "PAYMENT_OTHER" or "CATALOG_OTHER" or "OTHER" => true,
 
             _ => false
         };

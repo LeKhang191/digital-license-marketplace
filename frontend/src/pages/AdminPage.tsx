@@ -42,6 +42,8 @@ export function AdminPage() {
   const { ready, isCatalogManager } = useAuth();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [search, setSearch] = useState("");
+  const [visibility, setVisibility] = useState("all");
   const [form, setForm] = useState<ProductUpsertRequest>({
     ...EMPTY_FORM,
   });
@@ -247,6 +249,11 @@ export function AdminPage() {
 
   const activeCount = products.filter((p) => p.isActive).length;
   const inactiveCount = products.length - activeCount;
+  const term = search.trim().toLowerCase();
+  const visibleProducts = products.filter(p =>
+    (!term || [p.name, p.slug, p.category].some(value => value.toLowerCase().includes(term))) &&
+    (visibility === "all" || (visibility === "active" ? p.isActive : !p.isActive))
+  );
 
   return (
     <div className="container">
@@ -432,6 +439,11 @@ export function AdminPage() {
         </form>
       )}
 
+      <div className="admin-catalog-filter">
+        <label>Tìm sản phẩm<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên game, Steam App ID hoặc danh mục" /></label>
+        <label>Trạng thái<select value={visibility} onChange={e => setVisibility(e.target.value)}><option value="all">Tất cả</option><option value="active">Đang mở bán</option><option value="inactive">Đã ẩn</option></select></label>
+        <span className="muted">{visibleProducts.length}/{products.length} sản phẩm</span>
+      </div>
       <div className="card admin-table-container">
         {loading ? (
           <p className="muted">Đang tải sản phẩm...</p>
@@ -440,6 +452,8 @@ export function AdminPage() {
             Chưa có sản phẩm nào.
             Hãy tạo sản phẩm đầu tiên.
           </p>
+        ) : visibleProducts.length === 0 ? (
+          <p className="muted">Không tìm thấy sản phẩm phù hợp. <button type="button" className="btn btn-secondary" onClick={() => { setSearch(""); setVisibility("all"); }}>Xóa bộ lọc</button></p>
         ) : (
           <table className="admin-table">
             <thead>
@@ -453,7 +467,7 @@ export function AdminPage() {
             </thead>
 
             <tbody>
-              {products.map((product) => (
+              {visibleProducts.map((product) => (
                 <tr key={product.id}>
                   <td>
                     <strong>{product.name}</strong>

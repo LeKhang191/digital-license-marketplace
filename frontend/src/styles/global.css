@@ -1045,3 +1045,36 @@ input,select {background:#18191b;color:var(--color-text);border-color:var(--colo
     padding: 7px 11px;
   }
 }
+
+/* Support intake: accessible single-choice groups and mobile-safe fields. */
+.support-create-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.support-create-form legend { margin-bottom: 10px; font-weight: 700; }
+.support-group-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.support-issue-list { display: grid; gap: 8px; }
+.support-topic-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer; min-width: 0; }
+.support-topic-option.active { border-color: #70e5f3; background: rgba(17,199,217,.10); }
+.support-topic-option input[type=radio] { width: auto; flex: none; margin: 4px 0 0; accent-color: #70e5f3; }
+.support-topic-option span, .support-topic-option strong { min-width: 0; overflow-wrap: anywhere; }
+.support-topic-option small { display: block; color: var(--color-muted); margin-top: 4px; }
+.support-create-form > label { display: grid; gap: 6px; min-width: 0; }
+.support-create-form > label > :is(input, select, textarea), .support-layout textarea { width: 100%; min-width: 0; max-width: 100%; }
+.support-create-form textarea, .support-layout textarea { font: inherit; color: var(--color-text); background: #18191b; border: 1px solid var(--color-border); border-radius: 8px; padding: 10px 12px; resize: vertical; }
+.support-layout > *, .support-ticket-item { min-width: 0; overflow-wrap: anywhere; }
+.support-topic-option:focus-within { outline: 2px solid #70e5f3; outline-offset: 2px; }
+@media (max-width: 520px) { .support-group-grid { grid-template-columns: 1fr; } }
+
+/* Catalog importer: avoid compressed controls and ambiguous feedback on narrow screens. */
+.steam-import .game-import-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; margin: 16px 0; }
+.game-import-search label { display: grid; gap: 6px; min-width: 0; }
+.game-import-search input { width: 100%; min-width: 0; }
+.steam-preview { border-top: 1px solid var(--color-border); padding-top: 12px; overflow-wrap: anywhere; }
+.steam-preview img { display: block; width: min(100%, 460px); height: auto; }
+.admin-table .row { gap: 6px; }
+.admin-table .btn { padding: 8px 12px; white-space: nowrap; }
+@media (max-width: 600px) { .steam-import .game-import-search { grid-template-columns: 1fr; } .game-import-search .btn { width: 100%; } }
+.support-pagination { justify-content: space-between; margin-top: 12px; }
+.support-list-panel select { min-width: 0; max-width: 100%; }
+.admin-catalog-filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 220px) auto; gap: 12px; align-items: end; margin: 16px 0 0; }
+.admin-catalog-filter label { display: grid; gap: 6px; min-width: 0; }
+.admin-catalog-filter :is(input,select) { width: 100%; min-width: 0; }
+@media (max-width: 640px) { .admin-catalog-filter { grid-template-columns: 1fr; } }

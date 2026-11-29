@@ -26,10 +26,8 @@ if ! [[ "${PARTNER_ID}" =~ ^[a-z0-9][a-z0-9_-]{2,47}$ ]]; then
 fi
 
 if [ -f .env ]; then
-    set -a
-    # shellcheck disable=SC1091
-    source .env
-    set +a
+    KC_PASSWORD="$(docker compose config --format json | python3 -c 'import json,sys; e=json.load(sys.stdin)["services"]["keycloak"]["environment"]; print(e.get("KC_BOOTSTRAP_ADMIN_PASSWORD") or e.get("KEYCLOAK_ADMIN_PASSWORD") or "")')"
+    export KC_PASSWORD
 fi
 
 if [[ -z "$(docker compose ps -q keycloak)" ]]; then

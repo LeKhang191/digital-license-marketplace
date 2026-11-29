@@ -10,6 +10,7 @@ Yêu cầu trước khi chạy:
        PARTNER_A_ID, PARTNER_A_CLIENT_ID, PARTNER_A_CLIENT_SECRET
        PARTNER_B_ID, PARTNER_B_CLIENT_ID, PARTNER_B_CLIENT_SECRET (tùy chọn để test cách ly chéo)
        AUDITOR_USERNAME, AUDITOR_PASSWORD (tài khoản role transaction_auditor)
+       PARTNER_TEST_PRODUCT_ID (UUID sản phẩm demo riêng có key giả)
        CUSTOMER_USERNAME, CUSTOMER_PASSWORD (tùy chọn để test chặn quyền chéo)
        PARTNER_WEBHOOK_URL, PARTNER_WEBHOOK_SECRET (tùy chọn để test outbound webhook tới khenserver)
 """
@@ -123,6 +124,14 @@ def main():
             "AUDITOR_USERNAME, AUDITOR_PASSWORD"
         )
 
+    test_product_id = os.environ.get("PARTNER_TEST_PRODUCT_ID", "")
+    if not test_product_id:
+        sys.exit("[STOP] Set PARTNER_TEST_PRODUCT_ID to an isolated demo product UUID.")
+    try:
+        test_product_id = str(uuid.UUID(test_product_id))
+    except ValueError:
+        sys.exit("[STOP] Invalid PARTNER_TEST_PRODUCT_ID UUID.")
+
     print("===== 1. AUTH & CLAIMS (METHOD A: CLIENT CREDENTIALS) =====")
     token_a = get_client_credentials_token(partner_a_cid, partner_a_secret)
     claims_a = decode_jwt_payload(token_a)
@@ -157,12 +166,12 @@ def main():
     print("\n===== 3. CATALOG & LIVE STOCK =====")
     code, cat = api("GET", "/api/partner/v1/catalog/products?page=1&pageSize=50", token_a)
     check("Partner catalog list returns 200", code == 200, f"got {code}")
-    in_stock = [p for p in (cat or {}).get("items", []) if p.get("availableStock", 0) > 0]
-    check("Found at least one in-stock product", len(in_stock) > 0)
-    if not in_stock:
-        sys.exit("[STOP] No in-stock product available to run Partner order test")
+    code, product = api("GET", f"/api/partner/v1/catalog/products/{test_product_id}", token_a)
+    available = code == 200 and isinstance(product, dict) and product.get("availableStock", 0) > 0
+    check("Explicit demo product exists and has stock", available)
+    if not available:
+        sys.exit("[STOP] Demo product unavailable; no order was created.")
 
-    product = in_stock[0]
     price = float(product["price"])
     print(f"[INFO] Selected product: {product['name']} ({product['id']}) price={price} stock={product['availableStock']}")
 
@@ -228,6 +237,8 @@ def main():
         {"Idempotency-Key": order_key},
     )
     check("Partner order created & paid via wallet (201)", code_o1 == 201 and (ord1 or {}).get("orderId"), f"got {code_o1} {ord1}")
+    if code_o1 != 201 or not isinstance(ord1, dict) or not ord1.get("orderId"):
+        sys.exit("[STOP] Order creation failed; inspect status before retrying.")
     order_id = ord1["orderId"]
 
     code_o2, ord2 = api(
@@ -252,6 +263,15 @@ def main():
     )
     check("Partner order conflicting retry returns 409", code_o3 == 409, f"got {code_o3}")
 
+    code_o4, conflict = api(
+        "POST", "/api/partner/v1/orders", token_a,
+        {"productId": product["id"], "quantity": 1, "externalReference": ext_ref},
+        {"Idempotency-Key": f"ord-{uuid.uuid4().hex[:16]}"},
+    )
+    check("Same external reference with another key is rejected (409)",
+          code_o4 == 409 and (conflict or {}).get("code") == "EXTERNAL_REFERENCE_CONFLICT",
+          f"got {code_o4}")
+
     print("\n===== 7. WAIT FOR FULFILLMENT & CLAIM LICENSES =====")
     final_status = None
     for _ in range(30):
@@ -272,7 +292,7 @@ def main():
         licenses2 = (claim2 or {}).get("licenses", [])
         check(
             "Partner A claim retry returns identical key & revealedAtUtc",
-            code_c2 == 200 and len(licenses2) == 1 and licenses2[0]["licenseKey"] == licenses1[0]["licenseKey"] and licenses2[0]["revealedAtUtc"] == licenses1[0]["revealedAtUtc"],
+            code_c1 == 200 and code_c2 == 200 and len(licenses1) == 1 and len(licenses2) == 1 and licenses2[0].get("licenseKey") == licenses1[0].get("licenseKey") and licenses2[0].get("revealedAtUtc") == licenses1[0].get("revealedAtUtc"),
             f"got {code_c2}",
         )
 

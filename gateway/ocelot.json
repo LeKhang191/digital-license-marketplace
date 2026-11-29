@@ -1,6 +1,14 @@
 {
   "Routes": [
     {
+      "DownstreamPathTemplate": "/api/partner/v1/orders/{id}/refund",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "order", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/partner/v1/orders/{id}/refund",
+      "UpstreamHttpMethod": ["GET", "POST"],
+      "Priority": 2
+    },
+    {
       "DownstreamPathTemplate": "/api/partner/v1/orders/{id}/licenses/claim",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [{ "Host": "license-vault", "Port": 8080 }],

@@ -53,7 +53,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
   const [sources, setSources] = useState<Supplier[]>([]);
   const [sourcesError, setSourcesError] = useState("");
   const [sourcesLoading, setSourcesLoading] = useState(true);
-  const [showKinguin, setShowKinguin] = useState(true);
+  const [showKinguin, setShowKinguin] = useState(false);
   const [kinguinTab, setKinguinTab] = useState<"purchase" | "settings">("purchase");
   const [integrationBusy, setIntegrationBusy] = useState(false);
   const [sourceRef, setSourceRef] = useState("");
@@ -158,7 +158,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
       getKinguinQuote(productId, supplierQuantity, controller.signal)
         .then((data) => { if (!controller.signal.aborted) setSupplierQuote(data); })
         .catch((error: unknown) => {
-          if (!controller.signal.aborted) setSupplierError(error instanceof Error ? error.message : "Không thể tra cứu Kinguin");
+          if (!controller.signal.aborted) setSupplierError(error instanceof Error && error.message.includes("KINGUIN_DISABLED") ? "Kinguin đang tắt trong cấu hình triển khai. Hãy dùng nhập kho TXT/CSV." : error instanceof Error ? error.message : "Không thể tra cứu Kinguin");
         })
         .finally(() => { if (!controller.signal.aborted) setSupplierLoading(false); });
     }, 250);
@@ -684,8 +684,8 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
 
       {isSupplier && <SupplierDirectory products={products} refreshVersion={refreshVersion} />}
       {isSupplier && <section className="card admin-form">
-        <h2>Kết nối API — Kinguin</h2>
-        <p className="muted">Tích hợp Kinguin · Giao dịch Mock không sử dụng tiền thật.</p>
+        <h2>Tích hợp nhà cung cấp tùy chọn — Kinguin</h2>
+        <p className="muted">Nhập kho TXT/CSV là luồng chính. Kinguin chỉ dùng khi được bật trong môi trường triển khai; Mock không sử dụng tiền thật và không phải key kích hoạt thật.</p>
         <div className="supplier-actions">
           <button type="button" className="btn btn-secondary" disabled={integrationBusy || mockBusy || !!mockRequest} onClick={() => setShowKinguin(v => !v)}>{showKinguin ? "Ẩn công cụ Kinguin" : "Mở công cụ Kinguin"}</button>
           <NavLink className="btn btn-secondary" to="/licenses/history?tab=kinguin">Xem lịch sử đơn API →</NavLink>

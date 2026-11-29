@@ -99,6 +99,11 @@ public sealed class PartnerOrdersController(
             code = error,
             error = "Idempotency-Key was already used with different order parameters."
         }),
+        "EXTERNAL_REFERENCE_CONFLICT" => Conflict(new
+        {
+            code = error,
+            error = "ExternalReference already belongs to an order. Retry using the original Idempotency-Key and payload."
+        }),
         OrderErrors.OrderNotFound => NotFound(),
         OrderErrors.ProductNotFound => NotFound(new
         {
@@ -118,7 +123,7 @@ public sealed class PartnerOrdersController(
         OrderErrors.PaymentExpired => Conflict(new
         {
             code = OrderErrors.PaymentExpired,
-            error = "Payment window expired. Create a new order with a new Idempotency-Key."
+            error = "Payment window expired. For a new purchase, use a new Idempotency-Key and a new ExternalReference."
         }),
         OrderErrors.NotPayable => Conflict(new
         {

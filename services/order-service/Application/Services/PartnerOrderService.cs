@@ -101,6 +101,20 @@ public sealed class PartnerOrderService(
                 """,
                 ct);
 
+            // Serialize the same external reference even when callers use different keys.
+            // Always acquire the idempotency lock first; reference locks use a distinct namespace.
+            if (externalRef is not null)
+            {
+                var referenceLock = $"partner-external-ref:{partnerId}:{externalRef}";
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"""
+                    SELECT pg_advisory_xact_lock(
+                        hashtextextended({referenceLock}, 0)
+                    )
+                    """,
+                    ct);
+            }
+
             var existingReq = await db.PartnerOrderRequests
                 .AsNoTracking()
                 .SingleOrDefaultAsync(
@@ -124,6 +138,14 @@ public sealed class PartnerOrderService(
             }
             else
             {
+                // A new idempotency key must not create a second purchase for the same
+                // external order. Existing requests can still retry using their original key.
+                if (externalRef is not null && await db.PartnerOrderRequests
+                    .AnyAsync(x => x.PartnerId == partnerId && x.ExternalReference == externalRef, ct))
+                {
+                    return (null, "EXTERNAL_REFERENCE_CONFLICT");
+                }
+
                 var product = await catalog.GetProductAsync(request.ProductId, ct);
                 if (product is null || !product.IsActive)
                     return (null, OrderErrors.ProductNotFound);

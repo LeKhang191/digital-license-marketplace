@@ -228,6 +228,102 @@ public sealed class RefundsController(
             : Ok(Response(operation));
     }
 
+    [HttpPost("api/partner/v1/orders/{id:guid}/refund")]
+    [Authorize(Policy = KeycloakAuthentication.PartnerPolicyName)]
+    public async Task<IActionResult> RequestPartnerRefund(
+        Guid id,
+        CancellationToken ct)
+    {
+        if (!KeycloakAuthentication.TryGetPartnerId(User, out var partnerId))
+            return Unauthorized();
+
+        var subject = KeycloakAuthentication.ToPartnerSubject(partnerId);
+
+        // Check ownership before acquiring locks.
+        if (!await db.Orders.AnyAsync(
+            x => x.Id == id &&
+                 x.KeycloakUserId == subject, ct))
+        {
+            return NotFound();
+        }
+
+        await using var tx =
+            await db.Database.BeginTransactionAsync(ct);
+
+        // Same lock order as the orchestration worker.
+        var existing = await LockOperationAsync(id, ct);
+        var order = await LockOrderAsync(id, ct);
+
+        if (order is null ||
+            order.KeycloakUserId != subject)
+        {
+            return NotFound();
+        }
+
+        // Another request might have inserted an operation
+        // while this request was waiting for the order lock.
+        if (existing is null)
+        {
+            existing = await db.RefundOperations
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    x => x.OrderId == id, ct);
+        }
+
+        if (existing is not null)
+        {
+            await tx.CommitAsync(ct);
+            return Ok(Response(existing));
+        }
+
+        if (!await EligibleAsync(order, ct))
+        {
+            return Conflict(new
+            {
+                code = "ORDER_NOT_REFUNDABLE"
+            });
+        }
+
+        var operation = new RefundOperation();
+
+        Initialize(
+            operation,
+            order,
+            "UNREVEALED",
+            "Partner requested refund before license disclosure",
+            subject,
+            null);
+
+        db.RefundOperations.Add(operation);
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return Accepted(Response(operation));
+    }
+
+    [HttpGet("api/partner/v1/orders/{id:guid}/refund")]
+    [Authorize(Policy = KeycloakAuthentication.PartnerPolicyName)]
+    public async Task<IActionResult> GetPartnerRefund(
+        Guid id,
+        CancellationToken ct)
+    {
+        if (!KeycloakAuthentication.TryGetPartnerId(User, out var partnerId))
+            return Unauthorized();
+
+        var subject = KeycloakAuthentication.ToPartnerSubject(partnerId);
+
+        var operation = await db.RefundOperations
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x =>
+                x.OrderId == id &&
+                x.CustomerId == subject, ct);
+
+        return operation is null
+            ? NotFound()
+            : Ok(Response(operation));
+    }
+
     [HttpPost("api/internal/support/tickets/{id:guid}/refund")]
     [Authorize(Roles = "license_coordinator")]
     public async Task<IActionResult> ApproveDefectRefund(

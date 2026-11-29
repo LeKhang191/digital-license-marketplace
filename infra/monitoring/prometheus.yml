@@ -1,0 +1,27 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 5s
+scrape_configs:
+  - job_name: dlm
+    static_configs:
+      - targets: ["gateway:9091"]
+        labels:
+          service: gateway
+      - targets: ["catalog:9091"]
+        labels:
+          service: catalog
+      - targets: ["order:9091"]
+        labels:
+          service: order
+      - targets: ["payment:9091"]
+        labels:
+          service: payment
+      - targets: ["license-vault:9091"]
+        labels:
+          service: license-vault
+      - targets: ["support:9091"]
+        labels:
+          service: support
+      - targets: ["notification:9091"]
+        labels:
+          service: notification

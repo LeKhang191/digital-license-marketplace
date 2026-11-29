@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 using Microsoft.EntityFrameworkCore;
 using OrderService.Infrastructure.Refund;
 using OrderService.Infrastructure.Workers;
@@ -79,6 +80,7 @@ builder.Services.AddHostedService<PartnerWebhookWorker>();
 builder.Services.AddKeycloakAuth(builder.Configuration);
 
 builder.Services.AddControllers();
+builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
 // Order fulfillment
@@ -132,6 +134,7 @@ builder.Services.AddScoped<RefundOrchestrator>();
 builder.Services.AddHostedService<RefundWorker>();
 
 var app = builder.Build();
+app.UseDlmMetrics(openApi: true);
 
 // Schema is managed explicitly by EF Core migrations (see docs/DATABASE_MIGRATIONS.md).
 // Do not call EnsureCreated() or auto-migrate at application startup.
@@ -141,6 +144,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapOpenApi();
 app.MapHealthChecks("/health");
 
 app.Run();

@@ -8,12 +8,13 @@ COPY services/notification-service/Notification.Worker.csproj services/notificat
 RUN dotnet restore services/notification-service/Notification.Worker.csproj
 
 COPY shared/Contracts/ shared/Contracts/
+COPY shared/Infrastructure/Monitoring/ shared/Infrastructure/Monitoring/
 COPY services/notification-service/ services/notification-service/
 
 RUN dotnet publish services/notification-service/Notification.Worker.csproj \
     -c Release -o /app/publish --no-restore
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 
 WORKDIR /app
 

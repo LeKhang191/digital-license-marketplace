@@ -13,4 +13,7 @@
     <Content Update="ocelot.json"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../shared/Infrastructure/Monitoring/DlmMetrics.cs" Link="Shared/Monitoring/DlmMetrics.cs" />
+  </ItemGroup>
 </Project>

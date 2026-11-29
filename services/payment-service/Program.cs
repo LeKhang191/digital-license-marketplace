@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 using Marketplace.Shared.Security;
 using Microsoft.EntityFrameworkCore;
 using PaymentService.Infrastructure.Persistence;
@@ -40,9 +41,11 @@ builder.Services.AddHostedService<OutboxWorker>();
 builder.Services.AddKeycloakAuth(builder.Configuration);
 
 builder.Services.AddControllers();
+builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+app.UseDlmMetrics(openApi: true);
 
 // Validate internal credentials at startup.
 app.Services.GetRequiredService<InternalServiceAuth>();
@@ -51,6 +54,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapOpenApi();
 app.MapHealthChecks("/health");
 
 app.Run();

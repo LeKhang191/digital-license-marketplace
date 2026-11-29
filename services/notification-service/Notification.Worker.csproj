@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Worker">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -16,4 +16,7 @@
     <ProjectReference Include="../../shared/Contracts/Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../shared/Infrastructure/Monitoring/DlmMetrics.cs" Link="Shared/Monitoring/DlmMetrics.cs" />
+  </ItemGroup>
 </Project>

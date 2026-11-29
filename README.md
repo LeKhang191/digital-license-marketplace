@@ -1,46 +1,55 @@
-# Digital License Marketplace
+# Digital License Marketplace (DLM)
 
-Microservices .NET 10 (Catalog, Order, Gateway/Ocelot) + React/Vite, xác thực Keycloak, thanh toán VNPay, sự kiện qua RabbitMQ.
+SOA / microservices bán license game số: React/Vite, ASP.NET Core .NET 10, PostgreSQL 16, RabbitMQ, Keycloak và Ocelot. IGDB-only cho metadata mới; key được quản lý riêng, không do IGDB cung cấp.
 
 ## Chạy local
 
-```bash
-bash scripts/install.sh  
-cd frontend && cp .env.example .env.local && npm ci && npm run dev
-```
-
-`.env` bắt buộc có `DB_PASSWORD`, `KC_PASSWORD`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `KEYCLOAK_VERSION`
-(thiếu biến nào, `docker compose` dừng ngay với tên biến đó). Điền thêm `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` để bật thanh toán.
-
-## Schema
+Yêu cầu Docker Compose, Node.js 24 (frontend), Python 3 và Bash. Dùng database demo riêng; không chạy test phá lỗi trên production.
 
 ```bash
-docker compose exec -T postgres psql -U app -d order_db -v ON_ERROR_STOP=1 \
-  < infra/postgres/repair-order-db-schema.sql
+bash scripts/install.sh
+cd frontend
+cp -n .env.example .env.local
+npm ci
+npm run dev
 ```
 
-Sửa tận gốc: chuyển sang EF Core migrations (làm trên máy có NuGet):
+Giữ `.env` hiện có; mẫu là `scripts/.env.example`. Không commit credential, backup hay license key thật. Catalog/Order/Payment/License dùng EF migrations; Support/Notification dùng SQL migration. Xem [database migrations](docs/DATABASE_MIGRATIONS.md) trước mọi nâng cấp schema.
+
+## Services
+
+| Service | Database | Trách nhiệm |
+|---|---|---|
+| Catalog | catalog_db | Sản phẩm, IGDB metadata |
+| Order | order_db | Đơn, fulfillment, điều phối refund, Partner API |
+| Payment | payment_db | VNPay Sandbox, ví, thanh toán/refund |
+| License Vault | license_db | Nhà cung cấp, kho key mã hóa, cấp/đổi key |
+| Support | support_db | Phiếu, Jira escalation |
+| Notification | notification_db | Worker RabbitMQ/SMTP |
+| Keycloak | kc_data (volume) | OIDC, RBAC, Google OAuth |
+| Gateway | — | Ocelot routing |
+
+## Kiểm thử
 
 ```bash
-dotnet tool install --global dotnet-ef
-dotnet add services/order-service package Microsoft.EntityFrameworkCore.Design
-dotnet ef migrations add InitialCreate --project services/order-service \
-  --output-dir Infrastructure/Persistence/Migrations
-# Program.cs: thay EnsureCreatedAsync() bằng MigrateAsync()   (làm tương tự cho Catalog)
+(cd frontend && npm test && npm run build)
+bash scripts/test-frontend-extra.sh
+python3 scripts/test-external-store-demo.py
+dotnet run --project tests/igdb-provider/IgdbProvider.Tests.csproj
+python3 scripts/demo-schema-audit.py
+bash scripts/demo-regression.sh --list
 ```
 
-## Kiểm tra
+Các suite tích hợp cần stack local, tài khoản và fixture riêng; một số suite dừng service, gửi event lỗi hoặc yêu cầu synthetic merchant. Xem [Final acceptance](docs/final/FINAL_ACCEPTANCE.md). Không chạy vòng lặp toàn bộ test trên server public.
 
-```bash
-cd frontend && npm test && npx tsc -b      
-bash scripts/test-auth.sh      
-bash scripts/test-orders.sh
-bash scripts/test-vnpay.sh
-```
-## Audit và kế hoạch sửa lỗi
+## Deploy và giám sát
 
-Đọc [docs/REFACTOR_AUDIT.md](docs/REFACTOR_AUDIT.md) trước khi cập nhật database hoặc triển khai thanh toán.
+- [Khenserver deployment](docs/KHENSERVER_DEPLOYMENT_GUIDE.md)
+- [Monitoring / OpenAPI / nghiệm thu](docs/final/FINAL_ACCEPTANCE.md)
+- [Kịch bản demo và DB evidence](docs/final/Kich_ban_demo.md)
+- [Software Architecture Document](docs/final/SAD.md)
+- [Gateway route inventory](docs/final/API_ROUTES.md)
+- [Sequence diagrams](docs/final/Sequence_diagrams.md)
+- [Partner API contract](docs/PARTNER_API_DESIGN.md)
 
-## EF Core migrations (phase 2)
-
-See [docs/DATABASE_MIGRATIONS.md](docs/DATABASE_MIGRATIONS.md). Existing databases created by `EnsureCreated` require an explicitly verified baseline; never run `InitialCreate` against populated tables.
+Compose monitoring là overlay tùy chọn; dashboard và OpenAPI admin listener không public. Chưa xem kết quả build và nghiệm thu phiên bản triển khai là PASS nếu chưa có log thực tế.

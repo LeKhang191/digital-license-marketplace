@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
 
@@ -25,6 +26,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddOcelot(builder.Configuration);
 
 var app = builder.Build();
+app.UseDlmMetrics();
 
 // CORS phải chạy trước Ocelot để xử lý được request preflight (OPTIONS)
 app.UseCors();

@@ -19,4 +19,7 @@
     <Compile Include="../../shared/Infrastructure/Security/KeycloakAuthentication.cs" Link="Shared/Security/KeycloakAuthentication.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../shared/Infrastructure/Monitoring/DlmMetrics.cs" Link="Shared/Monitoring/DlmMetrics.cs" />
+  </ItemGroup>
 </Project>

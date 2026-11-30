@@ -204,127 +204,6 @@
           "Id"
         ]
       },
-      "partner_order_requests": {
-        "columns": {
-          "Id": {
-            "type": "uuid",
-            "nullable": false
-          },
-          "CreatedAtUtc": {
-            "type": "timestamp with time zone",
-            "nullable": false
-          },
-          "ExternalReference": {
-            "type": "character varying(128)",
-            "nullable": true
-          },
-          "IdempotencyKey": {
-            "type": "character varying(64)",
-            "nullable": false
-          },
-          "OrderId": {
-            "type": "uuid",
-            "nullable": false
-          },
-          "PartnerId": {
-            "type": "character varying(48)",
-            "nullable": false
-          },
-          "RequestHash": {
-            "type": "character varying(64)",
-            "nullable": false
-          }
-        },
-        "pk": [
-          "Id"
-        ]
-      },
-      "partner_webhook_deliveries": {
-        "columns": {
-          "Id": {
-            "type": "uuid",
-            "nullable": false
-          },
-          "AttemptCount": {
-            "type": "integer",
-            "nullable": false
-          },
-          "CreatedAtUtc": {
-            "type": "timestamp with time zone",
-            "nullable": false
-          },
-          "DeliveredAtUtc": {
-            "type": "timestamp with time zone",
-            "nullable": true
-          },
-          "EventType": {
-            "type": "character varying(40)",
-            "nullable": false
-          },
-          "LastError": {
-            "type": "character varying(500)",
-            "nullable": true
-          },
-          "LastStatusCode": {
-            "type": "integer",
-            "nullable": true
-          },
-          "NextRetryAtUtc": {
-            "type": "timestamp with time zone",
-            "nullable": false
-          },
-          "OrderId": {
-            "type": "uuid",
-            "nullable": false
-          },
-          "PartnerId": {
-            "type": "character varying(48)",
-            "nullable": false
-          },
-          "Payload": {
-            "type": "jsonb",
-            "nullable": false
-          },
-          "Status": {
-            "type": "character varying(20)",
-            "nullable": false
-          }
-        },
-        "pk": [
-          "Id"
-        ]
-      },
-      "partner_webhook_endpoints": {
-        "columns": {
-          "PartnerId": {
-            "type": "character varying(48)",
-            "nullable": false
-          },
-          "CallbackUrl": {
-            "type": "character varying(500)",
-            "nullable": false
-          },
-          "CreatedAtUtc": {
-            "type": "timestamp with time zone",
-            "nullable": false
-          },
-          "IsActive": {
-            "type": "boolean",
-            "nullable": false
-          },
-          "SigningSecret": {
-            "type": "character varying(128)",
-            "nullable": false
-          },
-          "UpdatedAtUtc": {
-            "type": "timestamp with time zone",
-            "nullable": false
-          }
-        },
-        "pk": [
-          "PartnerId"
-        ]
-      },
       "refund_operations": {
         "columns": {
           "OrderId": {
@@ -402,7 +281,8 @@
       "20261126115518_AddRefundOperations",
       "20261126120000_AddVerifiedCustomerEmail",
       "20261127010000_RemoveLegacyCustomerSupport",
-      "20261128062445_AddPartnerApiAndWebhooks"
+      "20261128062445_AddPartnerApiAndWebhooks",
+      "20261130120000_RemovePartnerApi"
     ]
   },
   "payment_db": {
@@ -443,49 +323,6 @@
           },
           "RoutingKey": {
             "type": "character varying(100)",
-            "nullable": false
-          }
-        },
-        "pk": [
-          "Id"
-        ]
-      },
-      "partner_wallet_topups": {
-        "columns": {
-          "Id": {
-            "type": "uuid",
-            "nullable": false
-          },
-          "Amount": {
-            "type": "numeric(18,2)",
-            "nullable": false
-          },
-          "BalanceAfter": {
-            "type": "numeric(18,2)",
-            "nullable": false
-          },
-          "CreatedAtUtc": {
-            "type": "timestamp with time zone",
-            "nullable": false
-          },
-          "IdempotencyKey": {
-            "type": "character varying(64)",
-            "nullable": false
-          },
-          "Note": {
-            "type": "character varying(500)",
-            "nullable": true
-          },
-          "PartnerId": {
-            "type": "character varying(48)",
-            "nullable": false
-          },
-          "RequestedBy": {
-            "type": "character varying(64)",
-            "nullable": false
-          },
-          "WalletTransactionId": {
-            "type": "uuid",
             "nullable": false
           }
         },
@@ -711,7 +548,8 @@
       "20261126110212_AddWalletLedger",
       "20261126112550_AddPaymentMethod",
       "20261128062442_AddPartnerWalletTopups",
-      "20261128143000_AddCustomerWalletTopUps"
+      "20261128143000_AddCustomerWalletTopUps",
+      "20261130120001_RemovePartnerWalletTopups"
     ]
   },
   "license_db": {

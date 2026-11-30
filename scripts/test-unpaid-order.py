@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import base64
 import getpass
@@ -29,8 +30,7 @@ def main():
     print("=================================")
     print("Run ID:", t.RUN_ID)
 
-    if input("Development only. Type TEST: ") != "TEST":
-        raise SystemExit("Canceled.")
+    require_local()
 
     username = input("RabbitMQ username: ")
     password = getpass.getpass("RabbitMQ password: ")

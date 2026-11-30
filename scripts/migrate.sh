@@ -179,10 +179,33 @@ if [[ "$cleanup_applied" == "0" ]]; then
     echo "[PASS] Legacy Support backup created."
 
     bash scripts/cutover-support-data.sh
-fi
 
-docker compose --profile migration run --rm migrator \
-    order "$SUPPORT_CLEANUP"
+    # A targeted EF update must never run after later migrations exist.
+    docker compose --profile migration run --rm migrator \
+        order "$SUPPORT_CLEANUP"
+else
+    echo "[OK] Support cleanup already applied; skipping targeted Order migration."
+fi
+# Back up legacy Partner data before the destructive B2C cutover.
+# Existing deployments must stop writers; fresh installations have no data yet.
+for spec in "order_db:partner_order_requests:20261130120000_RemovePartnerApi" "payment_db:partner_wallet_topups:20261130120001_RemovePartnerWalletTopups"; do
+    IFS=: read -r db legacy migration <<< "$spec"
+    if [[ "$(query_db "$db" "SELECT to_regclass('public.$legacy') IS NOT NULL;")" == "t" ]]; then
+        for service in gateway order payment catalog license-vault support notification; do
+            if [[ -n "$(docker compose ps --status running -q "$service")" ]]; then
+                echo "[STOP] Stop application services before Partner cleanup." >&2
+                exit 1
+            fi
+        done
+        umask 077
+        mkdir -p backups
+        backup="backups/${db}-before-b2c-$(date +%Y%m%d-%H%M%S).dump"
+        docker compose exec -T postgres pg_dump -U app -d "$db" -Fc > "$backup"
+        test -s "$backup"
+        echo "[PASS] Backup: $backup"
+    fi
+done
+
 docker compose --profile migration run --rm migrator order
 docker compose --profile migration run --rm migrator license
 docker compose --profile migration run --rm migrator payment

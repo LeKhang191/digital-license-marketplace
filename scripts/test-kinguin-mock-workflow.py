@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Development-only asynchronous supplier workflow. Never buys or pays anything."""
+from test_local import require_local, account_password
 import getpass
 import json
 import os
@@ -29,7 +30,7 @@ def call(path, token=None, body=None):
         except ValueError: return e.code, {}
 
 def login(user):
-    data = urlencode({'grant_type':'password','client_id':'marketplace-web','username':user,'password':getpass.getpass(f'Password for {user}: ')}).encode()
+    data = urlencode({'grant_type':'password','client_id':'marketplace-web','username':user,'password':account_password(user)}).encode()
     with urlopen(Request(AUTH,data=data),timeout=25) as r: return json.load(r)['access_token']
 
 passed = failed = 0

@@ -22,7 +22,7 @@ public sealed class RefundsController(
     private string? UserId =>
         User.FindFirst("sub")?.Value;
 
-    private static object Response(
+    private static object RefundResponse(
         RefundOperation operation)
         => new
         {
@@ -179,7 +179,7 @@ public sealed class RefundsController(
         if (existing is not null)
         {
             await tx.CommitAsync(ct);
-            return Ok(Response(existing));
+            return Ok(RefundResponse(existing));
         }
 
         if (!await EligibleAsync(order, ct))
@@ -205,7 +205,7 @@ public sealed class RefundsController(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        return Accepted(Response(operation));
+        return Accepted(RefundResponse(operation));
     }
 
     [HttpGet("api/orders/{id:guid}/refund")]
@@ -225,103 +225,7 @@ public sealed class RefundsController(
 
         return operation is null
             ? NotFound()
-            : Ok(Response(operation));
-    }
-
-    [HttpPost("api/partner/v1/orders/{id:guid}/refund")]
-    [Authorize(Policy = KeycloakAuthentication.PartnerPolicyName)]
-    public async Task<IActionResult> RequestPartnerRefund(
-        Guid id,
-        CancellationToken ct)
-    {
-        if (!KeycloakAuthentication.TryGetPartnerId(User, out var partnerId))
-            return Unauthorized();
-
-        var subject = KeycloakAuthentication.ToPartnerSubject(partnerId);
-
-        // Check ownership before acquiring locks.
-        if (!await db.Orders.AnyAsync(
-            x => x.Id == id &&
-                 x.KeycloakUserId == subject, ct))
-        {
-            return NotFound();
-        }
-
-        await using var tx =
-            await db.Database.BeginTransactionAsync(ct);
-
-        // Same lock order as the orchestration worker.
-        var existing = await LockOperationAsync(id, ct);
-        var order = await LockOrderAsync(id, ct);
-
-        if (order is null ||
-            order.KeycloakUserId != subject)
-        {
-            return NotFound();
-        }
-
-        // Another request might have inserted an operation
-        // while this request was waiting for the order lock.
-        if (existing is null)
-        {
-            existing = await db.RefundOperations
-                .AsNoTracking()
-                .SingleOrDefaultAsync(
-                    x => x.OrderId == id, ct);
-        }
-
-        if (existing is not null)
-        {
-            await tx.CommitAsync(ct);
-            return Ok(Response(existing));
-        }
-
-        if (!await EligibleAsync(order, ct))
-        {
-            return Conflict(new
-            {
-                code = "ORDER_NOT_REFUNDABLE"
-            });
-        }
-
-        var operation = new RefundOperation();
-
-        Initialize(
-            operation,
-            order,
-            "UNREVEALED",
-            "Partner requested refund before license disclosure",
-            subject,
-            null);
-
-        db.RefundOperations.Add(operation);
-
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-
-        return Accepted(Response(operation));
-    }
-
-    [HttpGet("api/partner/v1/orders/{id:guid}/refund")]
-    [Authorize(Policy = KeycloakAuthentication.PartnerPolicyName)]
-    public async Task<IActionResult> GetPartnerRefund(
-        Guid id,
-        CancellationToken ct)
-    {
-        if (!KeycloakAuthentication.TryGetPartnerId(User, out var partnerId))
-            return Unauthorized();
-
-        var subject = KeycloakAuthentication.ToPartnerSubject(partnerId);
-
-        var operation = await db.RefundOperations
-            .AsNoTracking()
-            .SingleOrDefaultAsync(x =>
-                x.OrderId == id &&
-                x.CustomerId == subject, ct);
-
-        return operation is null
-            ? NotFound()
-            : Ok(Response(operation));
+            : Ok(RefundResponse(operation));
     }
 
     [HttpPost("api/internal/support/tickets/{id:guid}/refund")]
@@ -366,7 +270,7 @@ public sealed class RefundsController(
             MatchesTicket(existing, ticket))
         {
             await tx.CommitAsync(ct);
-            return Ok(Response(existing));
+            return Ok(RefundResponse(existing));
         }
 
         if (existing is null)
@@ -435,7 +339,7 @@ public sealed class RefundsController(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        return Accepted(Response(operation));
+        return Accepted(RefundResponse(operation));
     }
 
     [HttpGet("api/internal/support/tickets/{id:guid}/refund")]
@@ -463,7 +367,7 @@ public sealed class RefundsController(
 
         return operation is not null &&
                MatchesTicket(operation, ticket)
-            ? Ok(Response(operation))
+            ? Ok(RefundResponse(operation))
             : NotFound();
     }
 
@@ -525,7 +429,7 @@ public sealed class RefundsController(
         if (existing is not null && MatchesUnrevealedTicket(existing, ticket))
         {
             await tx.CommitAsync(ct);
-            return Ok(Response(existing));
+            return Ok(RefundResponse(existing));
         }
 
         if (existing is null)
@@ -584,7 +488,7 @@ public sealed class RefundsController(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        return Accepted(Response(operation));
+        return Accepted(RefundResponse(operation));
     }
 
     [HttpGet("api/internal/support/tickets/{id:guid}/refund/unrevealed")]
@@ -609,7 +513,7 @@ public sealed class RefundsController(
             .SingleOrDefaultAsync(x => x.OrderId == orderId, ct);
 
         return operation is not null && MatchesUnrevealedTicket(operation, ticket)
-            ? Ok(Response(operation))
+            ? Ok(RefundResponse(operation))
             : NotFound();
     }
 

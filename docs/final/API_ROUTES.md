@@ -4,16 +4,6 @@ Generated from baseline gateway/ocelot.json. These are route patterns, not 28 co
 
 | Methods | Upstream | Service | Downstream |
 |---|---|---|---|
-| GET, POST | `/api/partner/v1/orders/{id}/refund` | order | `/api/partner/v1/orders/{id}/refund` |
-| POST | `/api/partner/v1/orders/{id}/licenses/claim` | license-vault | `/api/partner/v1/orders/{id}/licenses/claim` |
-| GET | `/api/partner/v1/orders/{id}` | order | `/api/partner/v1/orders/{id}` |
-| GET, POST | `/api/partner/v1/orders` | order | `/api/partner/v1/orders` |
-| GET | `/api/partner/v1/webhook/{everything}` | order | `/api/partner/v1/webhook/{everything}` |
-| GET, PUT | `/api/partner/v1/webhook` | order | `/api/partner/v1/webhook` |
-| GET | `/api/partner/v1/catalog/products/{everything}` | catalog | `/api/partner/v1/catalog/products/{everything}` |
-| GET | `/api/partner/v1/catalog/products` | catalog | `/api/partner/v1/catalog/products` |
-| GET | `/api/partner/v1/wallet/{everything}` | payment | `/api/partner/v1/wallet/{everything}` |
-| GET, POST | `/api/partner-admin/wallets/{everything}` | payment | `/api/partner-admin/wallets/{everything}` |
 | GET | `/api/transactions` | order | `/api/transactions` |
 | GET | `/api/catalog/steam-import/preview` | catalog | `/api/steam-import/preview` |
 | POST | `/api/catalog/steam-import` | catalog | `/api/steam-import` |

@@ -1,3 +1,5 @@
+> Historical design only: Partner API is retired by Phase 0. See [B2C cutover](B2C_CUTOVER.md).
+
 # Đề xuất Thiết kế: Partner ID & Partner API (B2B Integration)
 
 > **Trạng thái:** **ĐÃ DUYỆT THIẾT KẾ — ĐANG TRIỂN KHAI TRÊN NHÁNH `feat/partner-api`**  

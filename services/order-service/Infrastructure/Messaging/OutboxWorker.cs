@@ -184,6 +184,23 @@ public sealed class OutboxWorker(
                 break;
             }
 
+            case EventRoutes.RefundRejected:
+            {
+                var evt =
+                    JsonSerializer.Deserialize<OrderRefundRejectedEvent>(
+                        message.Payload,
+                        Json)
+                    ?? throw new InvalidOperationException(
+                        "Invalid OrderRefundRejectedEvent payload");
+
+                await publisher.PublishAsync(
+                    message.RoutingKey,
+                    evt,
+                    ct);
+
+                break;
+            }
+
             default:
                 throw new InvalidOperationException(
                     "Unsupported outbox routing key");

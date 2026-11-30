@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import importlib.util
 import base64
@@ -69,9 +70,7 @@ def login_customer(username):
 
 print("===== CUSTOMER A =====")
 
-username_a = input(
-    "Username [test-user1]: "
-).strip() or "test-user1"
+username_a = "test-user1"
 
 token_a, subject_a = login_customer(username_a)
 
@@ -94,9 +93,7 @@ print("Target order:", order_id)
 
 print("\n===== CUSTOMER B =====")
 
-username_b = input(
-    "Username [test-user2]: "
-).strip() or "test-user2"
+username_b = "test-user2"
 
 token_b, subject_b = login_customer(username_b)
 

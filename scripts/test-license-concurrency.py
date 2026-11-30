@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import importlib.util
 import sys
@@ -42,8 +43,7 @@ def main():
     print("=== CONCURRENT ALLOCATION TEST ===")
     print("Run ID:", t.RUN_ID)
 
-    if input("Development only. Type TEST: ") != "TEST":
-        raise SystemExit("Canceled.")
+    require_local()
 
     if consumer_count() < 2:
         raise RuntimeError(

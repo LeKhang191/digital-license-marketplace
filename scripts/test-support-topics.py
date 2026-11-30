@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Demo-only API tests. Creates four generic support tickets; no order/refund/key writes."""
+from test_local import require_local, account_password
 import argparse
 import importlib.util
 import uuid
@@ -23,8 +24,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--demo", action="store_true", help="Confirm test environment; creates four demo tickets")
     args = parser.parse_args()
-    if not args.demo:
-        parser.error("--demo required; never run against production")
+    require_local()
     run = uuid.uuid4().hex[:8]
     counts = [0, 0]
     def check(label, ok):

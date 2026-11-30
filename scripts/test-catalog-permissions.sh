@@ -3,6 +3,8 @@
 
 set -euo pipefail
 
+python3 "$(dirname "$0")/test_local.py" || exit 1
+
 API="http://localhost:8000/api/catalog/products"
 KEYCLOAK="http://localhost:8081"
 REALM="marketplace"
@@ -39,7 +41,7 @@ get_token() {
     local result
     local token
 
-    read -rsp "Password for $username: " password
+    password="${DLM_TEST_PASSWORD:-123}"
     echo >&2
 
     result=$(curl -sS --max-time 15 -X POST \

@@ -36,8 +36,6 @@ public static class KeycloakAuthExtensions
                         !context.User.IsInRole("partner_api") &&
                         !context.User.IsInRole("admin"));
                 });
-
-            KeycloakAuthentication.ConfigurePartnerPolicy(options);
         });
 
         return services;

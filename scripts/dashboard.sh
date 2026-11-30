@@ -64,8 +64,8 @@ db_check() {
     for db in "${DBS[@]}"; do
         case "$db" in
             catalog_db) expected="products" ;;
-            order_db) expected="orders order_items refund_operations fulfillment_results outbox_messages partner_order_requests partner_webhook_endpoints partner_webhook_deliveries" ;;
-            payment_db) expected="payments refunds wallets wallet_transactions wallet_topups partner_wallet_topups outbox_messages" ;;
+            order_db) expected="orders order_items refund_operations fulfillment_results outbox_messages" ;;
+            payment_db) expected="payments refunds wallets wallet_transactions wallet_topups outbox_messages" ;;
             license_db) expected="license_keys suppliers license_import_batches license_replacements allocation_results license_refund_guards supplier_api_configurations supplier_product_mappings kinguin_mock_orders" ;;
             support_db) expected="support_tickets support_messages support_external_links" ;;
             notification_db) expected="notification_messages" ;;
@@ -330,22 +330,6 @@ run() {
             section 'Customer Wallet Topups'
             printf "%s\n" 'Database: payment_db | Table: wallet_topups' 'Nap vi VND'
             query payment_db 'SELECT "Id", "Amount", "Status", "CreatedAtUtc", "PaidAtUtc" FROM public.wallet_topups ORDER BY "CreatedAtUtc" DESC LIMIT 30;' ;;
-        partner-topups)
-            section 'Partner Wallet Topups'
-            printf "%s\n" 'Database: payment_db | Table: partner_wallet_topups' 'Nap vi B2B VND; khong hien idempotency key'
-            query payment_db 'SELECT "Id", "PartnerId", "Amount", "BalanceAfter", "WalletTransactionId", "CreatedAtUtc" FROM public.partner_wallet_topups ORDER BY "CreatedAtUtc" DESC LIMIT 30;' ;;
-        partner-orders)
-            section 'Partner Orders'
-            printf "%s\n" 'Database: order_db | Table: partner_order_requests' 'Lien ket Partner va Order; khong hien idempotency key/hash'
-            query order_db 'SELECT "Id", "PartnerId", "OrderId", "CreatedAtUtc" FROM public.partner_order_requests ORDER BY "CreatedAtUtc" DESC LIMIT 30;' ;;
-        partner-webhooks)
-            section 'Partner Webhook Endpoints'
-            printf "%s\n" 'Database: order_db | Table: partner_webhook_endpoints' 'Khong hien URL hoac signing secret'
-            query order_db 'SELECT "PartnerId", "IsActive", "CreatedAtUtc", "UpdatedAtUtc" FROM public.partner_webhook_endpoints ORDER BY "UpdatedAtUtc" DESC LIMIT 30;' ;;
-        partner-deliveries)
-            section 'Partner Webhook Deliveries'
-            printf "%s\n" 'Database: order_db | Table: partner_webhook_deliveries' 'Trang thai gui webhook; khong hien payload/loi chi tiet'
-            query order_db 'SELECT "Id", "PartnerId", "OrderId", "EventType", "Status", "AttemptCount", "LastStatusCode", "DeliveredAtUtc" FROM public.partner_webhook_deliveries ORDER BY "CreatedAtUtc" DESC LIMIT 30;' ;;
         products)
             section Products
             printf "%s\n" 'Database: catalog_db | Table: products' 'UUID day du; gia VND'
@@ -545,7 +529,6 @@ entries=(
     '4|order-outbox|Order Outbox|Metadata su kien'
     '5|payments|Payments|Thanh toan VND'
     '5|wallet-topups|Customer Wallet Topups|Nap vi B2C'
-    '5|partner-topups|Partner Wallet Topups|Nap vi B2B'
     '5|wallets|Wallets|So du VND; khong hien CustomerId'
     '5|wallet-transactions|Wallet Transactions|Bien dong VND'
     '5|refunds|Refund History|Hoan tien VND'
@@ -559,9 +542,6 @@ entries=(
     '9|kinguin-mapping|Kinguin Product Mapping|Mapping tu database'
     '9|kinguin|Kinguin Import History|MOCK ONLY; chi phi mo phong EUR'
     '9|kinguin-stats|Kinguin Statistics|MOCK ONLY; tong chi phi mo phong EUR'
-    '7|partner-orders|Partner Orders|Don hang B2B'
-    '7|partner-webhooks|Partner Webhooks|Cau hinh webhook an toan'
-    '7|partner-deliveries|Partner Deliveries|Ket qua gui webhook'
     '7|jira|Jira Linked Tickets|Lien ket Jira; khong hien comment'
     '7|jira-sync|Jira Sync Status|Thoi diem dong bo va trang thai'
     '9|supplier-configs|Supplier API Configs|Metadata khong co secret'
@@ -570,7 +550,7 @@ entries=(
     '8|export-system|Export System|Ha tang'
     '8|export-inventory|Export Inventory|Catalog va license'
     '8|export-commerce|Export Commerce|Order va payment'
-    '8|export-integrations|Export Integrations|Partner API va Jira'
+    '8|export-integrations|Export Integrations|Jira va nha cung cap'
 )
 categories=(
     'System Management|He thong va ha tang'
@@ -579,7 +559,7 @@ categories=(
     'Order Management|Don hang va giao hang'
     'Payment & Wallet|Thanh toan, vi va hoan tien'
     'Customer Support|Ho tro va thong bao'
-    'External Integrations|Partner API va Jira'
+    'External Integrations|Jira va nha cung cap'
     'Reports & Export|Xuat bao cao TXT'
     'Optional Supplier Integrations|Kinguin va mapping tuy chon'
 )

@@ -36,8 +36,6 @@ public static class KeycloakAuthExtensions
                 policy.RequireAuthenticatedUser();
                 policy.RequireRole("transaction_auditor");
             });
-
-            KeycloakAuthentication.ConfigurePartnerPolicy(options);
         });
 
         return services;

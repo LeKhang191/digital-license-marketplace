@@ -6,7 +6,7 @@ mode=${1:-}; id=${2:-};
 case "$mode" in
   schema|recent|jira|notifications) ;;
   product|order|ticket) [[ $id =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] || { echo 'Supply a full UUID.' >&2; exit 2; };;
-  wallet) [[ $id =~ ^[a-zA-Z0-9:_-]{1,64}$ ]] || { echo 'Supply customer sub or partner:<id>.' >&2; exit 2; };;
+  wallet) [[ $id =~ ^[a-zA-Z0-9:_-]{1,64}$ ]] || { echo 'Supply customer sub.' >&2; exit 2; };;
   *) echo 'Usage: bash demo-db.sh schema | recent | jira | notifications | product UUID | order UUID | ticket UUID | wallet CUSTOMER_ID'; exit 2;;
 esac
 query() {
@@ -57,8 +57,6 @@ SELECT "ProductId",count(*) AS quantity,sum("Price") AS total FROM order_items W
 SELECT "OrderId","Status","ProcessedAtUtc" FROM fulfillment_results WHERE "OrderId"=:'demo_id'::uuid;
 SELECT "OrderId","RequestId","Mode","Status","RefundId","RetryCount" FROM refund_operations WHERE "OrderId"=:'demo_id'::uuid;
 SELECT "AggregateId","RoutingKey","CreatedAtUtc","PublishedAtUtc","RetryCount" FROM outbox_messages WHERE "AggregateId"=:'demo_id'::uuid ORDER BY "CreatedAtUtc";
-SELECT "OrderId","PartnerId","ExternalReference","CreatedAtUtc" FROM partner_order_requests WHERE "OrderId"=:'demo_id'::uuid;
-SELECT "Id","OrderId","EventType","Status","AttemptCount","LastStatusCode","DeliveredAtUtc" FROM partner_webhook_deliveries WHERE "OrderId"=:'demo_id'::uuid ORDER BY "CreatedAtUtc";
 SQL
   query payment_db <<'SQL'
 SELECT "Id","OrderId","PaymentMethod","Amount","Status","PaidAtUtc" FROM payments WHERE "OrderId"=:'demo_id'::uuid;
@@ -95,7 +93,6 @@ wallet)
 SELECT "Id","Balance","UpdatedAtUtc" FROM wallets WHERE "CustomerId"=:'demo_id';
 SELECT t."Type",t."Amount",t."BalanceAfter",t."ReferenceId",t."CreatedAtUtc" FROM wallet_transactions t JOIN wallets w ON w."Id"=t."WalletId" WHERE w."CustomerId"=:'demo_id' ORDER BY t."CreatedAtUtc" DESC LIMIT 25;
 SELECT "Id","Amount","Status","CreatedAtUtc","PaidAtUtc" FROM wallet_topups WHERE "CustomerId"=:'demo_id' ORDER BY "CreatedAtUtc" DESC LIMIT 10;
-SELECT "Id","PartnerId","Amount","BalanceAfter","CreatedAtUtc" FROM partner_wallet_topups WHERE 'partner:'||"PartnerId"=:'demo_id' ORDER BY "CreatedAtUtc" DESC LIMIT 10;
 SQL
   ;;
 esac

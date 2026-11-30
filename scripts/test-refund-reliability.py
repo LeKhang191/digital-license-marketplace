@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import importlib.util
 import time
@@ -104,8 +105,7 @@ def main():
     print("WARNING: Stops and restarts Docker services.")
     print("Run on isolated development environment only.")
 
-    if input("Type TEST to continue: ") != "TEST":
-        raise SystemExit("Canceled")
+    require_local()
 
     t.MANAGER = t.login("catalog_manager")
     t.COORDINATOR = t.login("license_coordinator")

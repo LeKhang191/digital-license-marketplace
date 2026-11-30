@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """E2E test for multi-item cart checkout using Marketplace Wallet."""
+from test_local import require_local, account_password
 import base64
 import importlib.util
 import json
 import time
-import uuid
 from decimal import Decimal
 from pathlib import Path
 
@@ -16,6 +16,11 @@ t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 
 check = t.check
+wallet_spec = importlib.util.spec_from_file_location(
+    "wallet_payment", Path(__file__).with_name("test-wallet-payment.py")
+)
+w = importlib.util.module_from_spec(wallet_spec)
+wallet_spec.loader.exec_module(w)
 
 
 def subject(token: str) -> str:
@@ -25,24 +30,16 @@ def subject(token: str) -> str:
 
 
 def main():
+    require_local()
+    t.MANAGER = t.login("catalog_manager")
+    t.COORDINATOR = t.login("license_coordinator")
     customer = t.login("test-user1")
     cid = subject(customer)
 
     p1 = t.create_product("cart-1", 1)
     p2 = t.create_product("cart-2", 2)
 
-    t.sql(
-        "payment_db",
-        f"""
-        BEGIN;
-        INSERT INTO wallets ("Id", "CustomerId", "Balance", "CreatedAtUtc", "UpdatedAtUtc")
-        VALUES ({t.literal(str(uuid.uuid4()))}, {t.literal(cid)}, 0, now(), now())
-        ON CONFLICT ("CustomerId") DO NOTHING;
-        UPDATE wallets SET "Balance" = "Balance" + 500000, "UpdatedAtUtc" = now()
-        WHERE "CustomerId" = {t.literal(cid)};
-        COMMIT;
-        """,
-    )
+    w.seed_wallet(cid, 500000)
     before = Decimal(str(t.request("GET", "/wallet/me", customer)["balance"]))
 
     order = t.request(
@@ -74,9 +71,11 @@ def main():
     after = Decimal(str(t.request("GET", "/wallet/me", customer)["balance"]))
     check("Wallet deducted exact 300000 VND", before - after == Decimal("300000"))
 
-    licenses = t.request("GET", f"/licenses/my?orderId={order['id']}", customer)
+    licenses = t.request("GET", f"/licenses/me?orderId={order['id']}", customer)
     check("Delivered 3 licenses for multi-item order", len(licenses) == 3)
-    print("PASS: Multi-item cart checkout & wallet delivery verified.")
+    check("Wallet ledger matches balance", w.ledger_consistent(cid))
+    print(f"PASS: {t.PASSED} | FAIL: {t.FAILED}")
+    raise SystemExit(1 if t.FAILED else 0)
 
 
 if __name__ == "__main__":

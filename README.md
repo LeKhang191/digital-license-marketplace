@@ -21,7 +21,7 @@ Giữ `.env` hiện có; mẫu là `scripts/.env.example`. Không commit credent
 | Service | Database | Trách nhiệm |
 |---|---|---|
 | Catalog | catalog_db | Sản phẩm, IGDB metadata |
-| Order | order_db | Đơn, fulfillment, điều phối refund, Partner API |
+| Order | order_db | Đơn, fulfillment, điều phối refund |
 | Payment | payment_db | VNPay Sandbox, ví, thanh toán/refund |
 | License Vault | license_db | Nhà cung cấp, kho key mã hóa, cấp/đổi key |
 | Support | support_db | Phiếu, Jira escalation |
@@ -50,6 +50,6 @@ Các suite tích hợp cần stack local, tài khoản và fixture riêng; một
 - [Software Architecture Document](docs/final/SAD.md)
 - [Gateway route inventory](docs/final/API_ROUTES.md)
 - [Sequence diagrams](docs/final/Sequence_diagrams.md)
-- [Partner API contract](docs/PARTNER_API_DESIGN.md)
+- [B2C cutover and legacy Partner API retirement](docs/B2C_CUTOVER.md)
 
 Compose monitoring là overlay tùy chọn; dashboard và OpenAPI admin listener không public. Chưa xem kết quả build và nghiệm thu phiên bản triển khai là PASS nếu chưa có log thực tế.

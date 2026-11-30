@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import importlib.util
 import uuid
@@ -261,8 +262,7 @@ def main():
     print("===== REFUND INTEGRATION TEST =====")
     print("DEV ONLY: creates synthetic wallet credits and keys.")
 
-    if input("Type TEST for development environment: ") != "TEST":
-        raise SystemExit("Canceled")
+    require_local()
 
     t.MANAGER = t.login("catalog_manager")
     t.COORDINATOR = t.login("license_coordinator")

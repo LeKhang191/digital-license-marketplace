@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import os
 import json
@@ -42,16 +43,15 @@ runtime = t.run([
 if not hmac.compare_digest(runtime, SECRET):
     raise SystemExit("[STOP] Runtime configuration mismatch")
 
-if input("Type TEST for development environment: ") != "TEST":
-    raise SystemExit("Canceled")
+require_local()
 
 print("\n===== LOGIN =====")
 
-t.MANAGER = t.login(input("Catalog Manager username: ").strip())
-t.COORDINATOR = t.login(input("License Coordinator username: ").strip())
+t.MANAGER = t.login("catalog_manager")
+t.COORDINATOR = t.login("license_coordinator")
 
-CUSTOMER = t.login(input("Customer username: ").strip())
-OTHER = t.login(input("Second Customer username: ").strip())
+CUSTOMER = t.login("test-user1")
+OTHER = t.login("test-user2")
 
 def subject(token):
     part = token.split(".")[1]

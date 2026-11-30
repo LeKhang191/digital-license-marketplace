@@ -21,17 +21,13 @@ const documents: PolicyDocument[] = [
     title: ["Thỏa thuận cung cấp dịch vụ", "Service Agreement"],
     updatedAt: "29 Nov 2026",
     summary: [
-      "Thiết lập phạm vi cung cấp dịch vụ giữa DLM và tổ chức, đối tác hoặc người dùng được cấp quyền truy cập.",
-      "Defines the service scope between DLM and authorized organizations, partners, or end users.",
+      "Thiết lập phạm vi cung cấp dịch vụ giữa DLM và người dùng được cấp quyền truy cập.",
+      "Defines the service scope between DLM and authorized users.",
     ],
     sections: [
       [
-        "DLM cung cấp danh mục sản phẩm số, chức năng đặt hàng, ví trả trước, cấp phát license, webhook và các công cụ hỗ trợ vận hành theo phạm vi tính năng đã công bố.",
-        "DLM provides a digital catalog, ordering, prepaid wallet, license delivery, webhooks, and operational support features within the published functional scope.",
-      ],
-      [
-        "Đối tác có trách nhiệm quản lý thông tin xác thực, số dư ví, dữ liệu người dùng cuối và các nghĩa vụ thương mại phát sinh với khách hàng của mình.",
-        "Partners are responsible for managing credentials, wallet balances, end-customer data, and commercial obligations toward their own customers.",
+        "DLM cung cấp danh mục sản phẩm số, chức năng đặt hàng, ví trả trước, cấp phát license và các công cụ hỗ trợ vận hành theo phạm vi tính năng đã công bố.",
+        "DLM provides a digital catalog, ordering, prepaid wallet, license delivery, and operational support features within the published functional scope.",
       ],
       [
         "Mọi giao dịch được ghi nhận theo dấu vết hệ thống, trạng thái đơn hàng và dữ liệu đối soát để phục vụ kiểm toán, xử lý sự cố và truy vết chứng từ.",
@@ -69,8 +65,8 @@ const documents: PolicyDocument[] = [
     title: ["Điều khoản sử dụng", "Terms of Service"],
     updatedAt: "29 Nov 2026",
     summary: [
-      "Quy định điều kiện sử dụng hệ thống, giới hạn hành vi và nghĩa vụ bảo mật của người dùng và đối tác tích hợp.",
-      "Sets out system usage rules, behavioral limits, and confidentiality obligations for users and integration partners.",
+      "Quy định điều kiện sử dụng hệ thống, giới hạn hành vi và nghĩa vụ bảo mật của người dùng.",
+      "Sets out system usage rules, behavioral limits, and confidentiality obligations for users.",
     ],
     sections: [
       [
@@ -118,12 +114,8 @@ const documents: PolicyDocument[] = [
     ],
     sections: [
       [
-        "Đơn hàng chưa tiết lộ hoặc chưa claim license có thể đủ điều kiện hoàn tiền nếu đáp ứng điều kiện kiểm tra trạng thái và không vi phạm chính sách sử dụng.",
-        "Orders with undisclosed or unclaimed licenses may qualify for refunds if they pass status validation and do not violate usage policies.",
-      ],
-      [
-        "Đối với đối tác tích hợp, khoản hoàn tiền được ghi có vào ví đối tác; việc hoàn tiền lại cho khách hàng cuối là trách nhiệm của chính đối tác.",
-        "For integration partners, refunded amounts are credited back to the partner wallet; refunding end customers remains the partner's responsibility.",
+        "Đơn hàng chưa tiết lộ license có thể đủ điều kiện hoàn tiền nếu đáp ứng điều kiện kiểm tra trạng thái và không vi phạm chính sách sử dụng.",
+        "Orders with undisclosed licenses may qualify for refunds if they pass status validation and do not violate usage policies.",
       ],
       [
         "Các yêu cầu về key lỗi được xử lý thông qua luồng hỗ trợ, có thể dẫn đến thay thế key hoặc hoàn tiền tùy theo kết quả xác minh và tồn kho thay thế.",

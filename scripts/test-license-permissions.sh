@@ -3,6 +3,8 @@
 
 set -Eeuo pipefail
 
+python3 "$(dirname "$0")/test_local.py" || exit 1
+
 cd "$(dirname "$0")/.."
 
 API="${API_URL:-http://localhost:8000/api}"
@@ -74,7 +76,7 @@ login() {
     local token
     local response
 
-    read -rsp "Password for $username: " password
+    password="${DLM_TEST_PASSWORD:-123}"
     echo >&2
 
     response=$(curl -fsS --max-time 20 \
@@ -385,7 +387,8 @@ check "License API does not expose secret fields" \
     'type == "array" and all(.[];
       (keys | sort) ==
       (["id", "productId", "status",
-        "createdAtUtc", "assignedAtUtc"] | sort))'
+        "createdAtUtc", "assignedAtUtc", "importBatchId",
+        "supplierName", "importReference", "unitCostVnd"] | sort))'
 
 LICENSE_ID=$(jq -r \
     --argjson before "$INITIAL_IDS" \

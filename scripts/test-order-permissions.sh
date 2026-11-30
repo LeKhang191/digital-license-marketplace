@@ -2,6 +2,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+python3 "$(dirname "$0")/test_local.py" || exit 1
+
 API="http://localhost:8000/api"
 KEYCLOAK="http://localhost:8081"
 REALM="marketplace"
@@ -22,7 +24,7 @@ get_token() {
     local username="$1"
     local password result token
 
-    read -rsp "Password for $username: " password
+    password="${DLM_TEST_PASSWORD:-123}"
     echo >&2
 
     result=$(curl -sS --max-time 15 -X POST \
@@ -94,8 +96,7 @@ echo "========================================"
 
 CUSTOMER_TOKEN=$(get_token test-user1)
 
-read -rp "Second customer username [test-user2]: " SECOND_USER
-SECOND_USER="${SECOND_USER:-test-user2}"
+SECOND_USER=test-user2
 
 if [[ "$SECOND_USER" == "test-user1" ]]; then
     echo "Please use a different customer account."
@@ -113,8 +114,14 @@ echo "===== SELECT ACTIVE PRODUCT ====="
 PRODUCTS=$(curl -fsS --max-time 15 \
     "$API/catalog/products?pageSize=100")
 
-PRODUCT_ID=$(echo "$PRODUCTS" | jq -r \
-    '[.items[] | select(.isActive == true and .price > 0)]
+# Use only products with available inventory in this local test database.
+STOCK_IDS=$(docker compose exec -T postgres psql -X -U app -d license_db \
+    -v ON_ERROR_STOP=1 -Atc \
+    'SELECT DISTINCT "ProductId" FROM license_keys WHERE "Status" = '\''AVAILABLE'\'';' \
+    | jq -Rsc 'split("\n") | map(select(length > 0))')
+PRODUCT_ID=$(echo "$PRODUCTS" | jq -r --argjson stock "$STOCK_IDS" \
+    '[.items[] | select(.isActive == true and .price > 0) |
+      select(.id as $id | $stock | index($id) != null)]
     | .[0].id // empty')
 
 PRODUCT_PRICE=$(echo "$PRODUCTS" | jq -r \
@@ -122,7 +129,7 @@ PRODUCT_PRICE=$(echo "$PRODUCTS" | jq -r \
     '.items[] | select(.id == $id) | .price')
 
 if [[ -z "$PRODUCT_ID" ]]; then
-    echo "ERROR: No active product found."
+    echo "ERROR: No active product with available inventory found."
     exit 1
 fi
 

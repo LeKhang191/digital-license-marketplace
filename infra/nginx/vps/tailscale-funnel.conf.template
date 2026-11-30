@@ -3,7 +3,6 @@
 # Dùng chung 1 hostname công khai (${PUBLIC_HOST}) nhưng phân tách hoàn toàn path:
 #   - /api/orders/vnpay-ipn        -> Gateway (GET only, rate-limit, access_log off)
 #   - /api/support/webhooks/jira   -> Gateway (POST only, max 16KB, rate-limit, access_log off)
-#   - /api/partner/*               -> Gateway (rate-limit riêng 20r/s, tắt log ở /licenses/claim)
 #   - /api/*                       -> Gateway (API chung, max 10MB cho upload CSV/TXT)
 #   - /realms/marketplace/*, /resources/*, /js/* -> Keycloak OIDC/Google Broker
 #   - /realms/master               -> 403 Forbidden (chặn public)
@@ -11,7 +10,6 @@
 
 limit_req_zone $binary_remote_addr zone=dlm_vnpay_ipn:2m rate=10r/s;
 limit_req_zone $binary_remote_addr zone=dlm_jira_webhook:2m rate=5r/s;
-limit_req_zone $binary_remote_addr zone=dlm_partner_api:5m rate=20r/s;
 limit_req_zone $binary_remote_addr zone=dlm_api:10m rate=30r/s;
 
 server {
@@ -79,52 +77,6 @@ server {
 
         proxy_connect_timeout 5s;
         proxy_read_timeout 60s;
-        proxy_send_timeout 15s;
-    }
-
-    # Partner B2B API claim key (tắt access_log)
-    location ~ ^/api/partner/v1/orders/[^/]+/licenses/claim$ {
-        if ($request_method != POST) {
-            return 405;
-        }
-
-        limit_req zone=dlm_partner_api burst=20 nodelay;
-        limit_req_status 429;
-        access_log off;
-
-        set $gateway_upstream http://gateway:8080;
-        proxy_pass $gateway_upstream;
-        proxy_http_version 1.1;
-
-        proxy_set_header Host ${PUBLIC_HOST};
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-Host ${PUBLIC_HOST};
-
-        proxy_connect_timeout 5s;
-        proxy_read_timeout 30s;
-        proxy_send_timeout 15s;
-    }
-
-    # Partner B2B API chung
-    location /api/partner/ {
-        limit_req zone=dlm_partner_api burst=40 nodelay;
-        limit_req_status 429;
-        client_max_body_size 256k;
-
-        set $gateway_upstream http://gateway:8080;
-        proxy_pass $gateway_upstream;
-        proxy_http_version 1.1;
-
-        proxy_set_header Host ${PUBLIC_HOST};
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_set_header X-Forwarded-Host ${PUBLIC_HOST};
-
-        proxy_connect_timeout 5s;
-        proxy_read_timeout 30s;
         proxy_send_timeout 15s;
     }
 

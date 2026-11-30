@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import base64
 import importlib.util
@@ -80,7 +81,7 @@ def seed_wallet(customer_id, amount):
         )
         SELECT
             {lit(uuid.uuid4())},
-            "Id", 'REFUND',
+            "Id", 'TOPUP',
             {amount}, "Balance",
             {lit(uuid.uuid4())}, now()
         FROM wallets
@@ -165,7 +166,7 @@ def ledger_consistent(customer_id):
             w."Balance" = COALESCE((
                 SELECT SUM(
                     CASE
-                        WHEN l."Type" = 'REFUND'
+                        WHEN l."Type" IN ('REFUND', 'TOPUP')
                         THEN l."Amount"
                         ELSE -l."Amount"
                     END
@@ -182,8 +183,7 @@ def ledger_consistent(customer_id):
 def main():
     print("===== WALLET PAYMENT TEST =====")
 
-    if input("Type TEST for dev environment: ") != "TEST":
-        raise SystemExit("[STOP] Test canceled")
+    require_local()
 
     t.MANAGER = t.login("catalog_manager")
     t.COORDINATOR = t.login("license_coordinator")

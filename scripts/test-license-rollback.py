@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import importlib.util
 import sys
@@ -56,8 +57,7 @@ def main():
     print("=== TRANSACTION ROLLBACK TEST ===")
     print("Run ID:", t.RUN_ID)
 
-    if input("Development only. Type TEST: ") != "TEST":
-        raise SystemExit("Canceled.")
+    require_local()
 
     t.MANAGER = t.login("catalog_manager")
     t.COORDINATOR = t.login("license_coordinator")

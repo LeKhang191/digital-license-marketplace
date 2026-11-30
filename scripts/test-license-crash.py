@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import importlib.util
 import os
@@ -77,8 +78,7 @@ def queue_state():
 def main():
     print("=== CRASH AND REDELIVERY TEST ===")
 
-    if input("Development only. Type TEST: ") != "TEST":
-        raise SystemExit("Canceled.")
+    require_local()
 
     t.CUSTOMER_ID = os.environ[
         "CRASH_TEST_CUSTOMER"

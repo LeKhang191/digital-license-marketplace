@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import base64
 import json
@@ -183,8 +184,8 @@ def history_count(ticket):
 
 print("===== LOGIN =====")
 
-customer = t.login(input("Customer username [test-user1]: ").strip() or "test-user1")
-other = t.login(input("Second customer username [test-user2]: ").strip() or "test-user2")
+customer = t.login("test-user1")
+other = t.login("test-user2")
 
 t.MANAGER = t.login("catalog_manager")
 t.COORDINATOR = t.login("license_coordinator")

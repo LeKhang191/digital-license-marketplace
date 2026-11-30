@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from test_local import require_local, account_password
 
 import importlib.util
 import sys
@@ -118,12 +119,7 @@ def main():
     print("================================")
     print("Run ID:", t.RUN_ID)
 
-    confirm = input(
-        "Development environment only. Type TEST: "
-    )
-
-    if confirm != "TEST":
-        raise SystemExit("Canceled.")
+    require_local()
 
     ensure(
         consumers_ready(),

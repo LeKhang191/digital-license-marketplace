@@ -1,3 +1,4 @@
+from test_local import require_local, account_password
 
 #!/usr/bin/env python3
 
@@ -88,9 +89,7 @@ def request(method, path, token=None, data=None):
 
 
 def login(username):
-    password = getpass.getpass(
-        f"Password for {username}: "
-    )
+    password = account_password(username)
 
     body = urlencode({
         "grant_type": "password",
@@ -393,12 +392,7 @@ def main():
     print("=================================")
     print(f"Run ID: {RUN_ID}")
 
-    confirmation = input(
-        "Type TEST to confirm development environment: "
-    )
-
-    if confirmation != "TEST":
-        raise SystemExit("Test canceled.")
+    require_local()
 
     global MANAGER, COORDINATOR
 

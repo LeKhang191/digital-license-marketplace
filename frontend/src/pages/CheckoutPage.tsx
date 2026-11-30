@@ -24,6 +24,7 @@ export function CheckoutPage() {
   const [method, setMethod] = useState<PaymentMethod>("WALLET");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
   const submittingRef = useRef(false);
 
   useEffect(() => {
@@ -34,6 +35,7 @@ export function CheckoutPage() {
     }
     let cancelled = false;
     setLoadingProduct(true);
+    setBuyNowItem(null);
     setError("");
     getProduct(buyNowId)
       .then((p) => {
@@ -65,6 +67,7 @@ export function CheckoutPage() {
     }
     let cancelled = false;
     setWalletLoading(true);
+    setWallet(null);
     getMyWallet()
       .then((w) => {
         if (!cancelled) setWallet(w);
@@ -85,8 +88,10 @@ export function CheckoutPage() {
   const totalAmount = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const insufficientWallet = method === "WALLET" && wallet !== null && wallet.balance < totalAmount;
 
+  const walletUnavailable = method === "WALLET" && (walletLoading || wallet === null);
+
   async function submitCheckout() {
-    if (busy || submittingRef.current || !ready || !authenticated || !isCustomer || items.length === 0) return;
+    if (busy || submittingRef.current || createdOrderId || walletUnavailable || insufficientWallet || !ready || !authenticated || !isCustomer || items.length === 0) return;
     if (totalCount > 20) {
       setError("Mỗi đơn hàng tối đa 20 key.");
       return;
@@ -99,6 +104,7 @@ export function CheckoutPage() {
     try {
       const payload = items.map((i) => ({ productId: i.productId, quantity: i.quantity }));
       const order = await createMultiOrder(payload, method);
+      setCreatedOrderId(order.id);
 
       if (method === "WALLET") {
         const paid = await payOrder(order.id);
@@ -166,6 +172,9 @@ export function CheckoutPage() {
       {error && (
         <div className="alert" style={{ marginBottom: 16 }}>
           {error}
+          {createdOrderId && (
+            <p>Đơn hàng đã được tạo. <Link to="/orders">Mở lịch sử mua hàng để kiểm tra hoặc thanh toán lại</Link>, không tạo thêm đơn.</p>
+          )}
         </div>
       )}
 
@@ -275,7 +284,7 @@ export function CheckoutPage() {
               type="button"
               className="btn"
               style={{ width: "100%", marginTop: 16 }}
-              disabled={busy || totalCount > 20 || insufficientWallet}
+              disabled={busy || !!createdOrderId || totalCount > 20 || insufficientWallet || walletUnavailable}
               onClick={() => void submitCheckout()}
             >
               {busy

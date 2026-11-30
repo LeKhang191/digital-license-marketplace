@@ -1,6 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { listOrders, payOrder } from "../api/orders";
 import { listProducts } from "../api/products";
 import type { Order, Product } from "../api/types";
@@ -12,6 +12,7 @@ import { useLanguage } from "../i18n/LanguageContext";
 
 export function OrdersPage() {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const {
     ready,
     authenticated,
@@ -63,6 +64,11 @@ export function OrdersPage() {
 
     try {
       const order = await payOrder(id);
+
+      if (order.paymentMethod === "WALLET") {
+        navigate(`/payment/result?orderId=${encodeURIComponent(order.id)}`);
+        return;
+      }
 
       if (!order.paymentUrl) {
         throw new Error(
@@ -181,7 +187,7 @@ export function OrdersPage() {
                 onClick={() => repay(o.id)}
               >
                 {payingId === o.id
-                  ? "Đang tạo liên kết..."
+                  ? "Đang xử lý thanh toán..."
                   : "Thanh toán lại"}
               </button>
             )}

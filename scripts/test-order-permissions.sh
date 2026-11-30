@@ -284,6 +284,13 @@ INVALID_BODY=$(echo "$BODY" | jq '.quantity = 11')
 check "Reject quantity greater than 10" 400 \
     "$(request POST "$API/orders" "$CUSTOMER_TOKEN" "$INVALID_BODY")"
 
+INVALID_BODY=$(jq -n --arg id "$PRODUCT_ID" '{
+    paymentMethod: "WALLET",
+    items: [{productId: $id, quantity: 6}, {productId: $id, quantity: 5}]
+}')
+check "Reject duplicate product lines totaling more than 10" 400 \
+    "$(request POST "$API/orders" "$CUSTOMER_TOKEN" "$INVALID_BODY")"
+
 INVALID_BODY=$(jq -n --arg id "$UNKNOWN_ID" '{
     productId: $id,
     quantity: 1

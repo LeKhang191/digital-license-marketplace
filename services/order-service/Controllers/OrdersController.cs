@@ -101,6 +101,12 @@ public sealed class OrdersController(
             error = "Số dư Marketplace Balance không đủ."
         }),
 
+        OrderErrors.InvalidQuantity => BadRequest(new
+        {
+            code = OrderErrors.InvalidQuantity,
+            error = "Mỗi sản phẩm tối đa 10 key, mỗi đơn tối đa 20 key."
+        }),
+
         OrderErrors.InvalidPaymentMethod => BadRequest(new
         {
             code = OrderErrors.InvalidPaymentMethod

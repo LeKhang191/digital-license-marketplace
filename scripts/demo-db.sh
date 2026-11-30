@@ -4,10 +4,10 @@ set -euo pipefail
 [[ -f docker-compose.yml ]] || { echo 'Run from DLM repository root.' >&2; exit 2; }
 mode=${1:-}; id=${2:-};
 case "$mode" in
-  schema) ;;
+  schema|recent|jira|notifications) ;;
   product|order|ticket) [[ $id =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] || { echo 'Supply a full UUID.' >&2; exit 2; };;
   wallet) [[ $id =~ ^[a-zA-Z0-9:_-]{1,64}$ ]] || { echo 'Supply customer sub or partner:<id>.' >&2; exit 2; };;
-  *) echo 'Usage: bash demo-db.sh schema | product UUID | order UUID | ticket UUID | wallet CUSTOMER_ID'; exit 2;;
+  *) echo 'Usage: bash demo-db.sh schema | recent | jira | notifications | product UUID | order UUID | ticket UUID | wallet CUSTOMER_ID'; exit 2;;
 esac
 query() {
   local db=$1
@@ -15,6 +15,23 @@ query() {
   docker compose exec -T -e PGOPTIONS='-c default_transaction_read_only=on' postgres psql -X -U app -d "$db" -v ON_ERROR_STOP=1 -v demo_id="$id" -P pager=off
 }
 case "$mode" in
+recent)
+  query order_db <<'SQL'
+SELECT "Id","Status","PaymentMethod","TotalAmount","CustomerEmailVerified","CreatedAtUtc" FROM orders ORDER BY "CreatedAtUtc" DESC LIMIT 20;
+SQL
+  ;;
+jira)
+  query support_db <<'SQL'
+SELECT "State",count(*) AS links FROM support_external_links GROUP BY 1 ORDER BY 1;
+SELECT "TicketId","IssueKey","State","ExternalStatus","SyncedAtUtc" FROM support_external_links ORDER BY "CreatedAtUtc" DESC LIMIT 15;
+SQL
+  ;;
+notifications)
+  query notification_db <<'SQL'
+SELECT "Type","Status",count(*) AS messages FROM notification_messages GROUP BY 1,2 ORDER BY 1,2;
+SELECT "OrderId","Type","Status","RetryCount","SentAtUtc","LastError" FROM notification_messages ORDER BY "CreatedAtUtc" DESC LIMIT 20;
+SQL
+  ;;
 schema)
   for db in catalog_db order_db payment_db license_db support_db notification_db; do
     query "$db" <<'SQL'

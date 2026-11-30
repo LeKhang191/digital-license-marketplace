@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 using Marketplace.Shared.Security;
 using LicenseVault.Api.Infrastructure.Kinguin;
 
@@ -101,6 +102,7 @@ builder.Services.AddKeycloakAuth(
 
 // HTTP services
 builder.Services.AddControllers();
+builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
 // License allocation
@@ -118,6 +120,7 @@ builder.Services.AddHostedService<AllocationOutboxWorker>();
 builder.Services.AddHostedService<KinguinMockWorkflowWorker>();
 
 var app = builder.Build();
+app.UseDlmMetrics(openApi: true);
 
 _ = app.Services.GetRequiredService<InternalServiceAuth>();
 
@@ -130,6 +133,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapOpenApi();
 app.MapHealthChecks("/health");
 
 app.Run();

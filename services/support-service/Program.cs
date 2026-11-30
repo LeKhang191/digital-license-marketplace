@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 using Microsoft.EntityFrameworkCore;
 using SupportService.Infrastructure.Persistence;
 using SupportService.Infrastructure.Security;
@@ -54,6 +55,7 @@ builder.Services.AddHttpClient("Jira", client =>
 builder.Services.AddScoped<SupportService.Infrastructure.Integrations.JiraClient>();
 
 builder.Services.AddControllers();
+builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 
 builder.Logging.AddFilter(
@@ -61,11 +63,13 @@ builder.Logging.AddFilter(
     LogLevel.Warning);
 
 var app = builder.Build();
+app.UseDlmMetrics(openApi: true);
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapOpenApi();
 app.MapHealthChecks("/health");
 
 app.Run();

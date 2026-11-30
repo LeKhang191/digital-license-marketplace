@@ -1,0 +1,1324 @@
+{
+  "catalog_db": {
+    "tables": {
+      "products": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Category": {
+            "type": "character varying(80)",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "Description": {
+            "type": "character varying(2000)",
+            "nullable": false
+          },
+          "IsActive": {
+            "type": "boolean",
+            "nullable": false
+          },
+          "Name": {
+            "type": "character varying(160)",
+            "nullable": false
+          },
+          "Price": {
+            "type": "numeric(12,2)",
+            "nullable": false
+          },
+          "Slug": {
+            "type": "character varying(180)",
+            "nullable": false
+          },
+          "SteamMetadataJson": {
+            "type": "text",
+            "nullable": true
+          },
+          "UpdatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      }
+    },
+    "migrations": [
+      "20261123061604_InitialCreate",
+      "20261127203000_AddGameMetadata"
+    ]
+  },
+  "order_db": {
+    "tables": {
+      "fulfillment_results": {
+        "columns": {
+          "OrderId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Payload": {
+            "type": "jsonb",
+            "nullable": false
+          },
+          "ProcessedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "OrderId"
+        ]
+      },
+      "orders": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "CustomerEmail": {
+            "type": "character varying(256)",
+            "nullable": true
+          },
+          "CustomerEmailVerified": {
+            "type": "boolean",
+            "nullable": false
+          },
+          "KeycloakUserId": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "PaidAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "PaidEventSentAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "PaymentMethod": {
+            "type": "character varying(20)",
+            "nullable": false
+          },
+          "PaymentRef": {
+            "type": "character varying(64)",
+            "nullable": true
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          },
+          "TotalAmount": {
+            "type": "numeric(12,2)",
+            "nullable": false
+          },
+          "VnpPayDate": {
+            "type": "character varying(14)",
+            "nullable": true
+          },
+          "VnpTransactionNo": {
+            "type": "character varying(32)",
+            "nullable": true
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "order_items": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "OrderId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Price": {
+            "type": "numeric(12,2)",
+            "nullable": false
+          },
+          "ProductId": {
+            "type": "uuid",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "outbox_messages": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "AggregateId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "LastError": {
+            "type": "character varying(500)",
+            "nullable": true
+          },
+          "NextRetryAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "Payload": {
+            "type": "jsonb",
+            "nullable": false
+          },
+          "PublishedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "RetryCount": {
+            "type": "integer",
+            "nullable": false
+          },
+          "RoutingKey": {
+            "type": "character varying(100)",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "partner_order_requests": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "ExternalReference": {
+            "type": "character varying(128)",
+            "nullable": true
+          },
+          "IdempotencyKey": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "OrderId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "PartnerId": {
+            "type": "character varying(48)",
+            "nullable": false
+          },
+          "RequestHash": {
+            "type": "character varying(64)",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "partner_webhook_deliveries": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "AttemptCount": {
+            "type": "integer",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "DeliveredAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "EventType": {
+            "type": "character varying(40)",
+            "nullable": false
+          },
+          "LastError": {
+            "type": "character varying(500)",
+            "nullable": true
+          },
+          "LastStatusCode": {
+            "type": "integer",
+            "nullable": true
+          },
+          "NextRetryAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "OrderId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "PartnerId": {
+            "type": "character varying(48)",
+            "nullable": false
+          },
+          "Payload": {
+            "type": "jsonb",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "partner_webhook_endpoints": {
+        "columns": {
+          "PartnerId": {
+            "type": "character varying(48)",
+            "nullable": false
+          },
+          "CallbackUrl": {
+            "type": "character varying(500)",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "IsActive": {
+            "type": "boolean",
+            "nullable": false
+          },
+          "SigningSecret": {
+            "type": "character varying(128)",
+            "nullable": false
+          },
+          "UpdatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "PartnerId"
+        ]
+      },
+      "refund_operations": {
+        "columns": {
+          "OrderId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "CustomerId": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "DefectiveLicenseId": {
+            "type": "uuid",
+            "nullable": true
+          },
+          "LastError": {
+            "type": "character varying(500)",
+            "nullable": true
+          },
+          "Mode": {
+            "type": "character varying(32)",
+            "nullable": false
+          },
+          "NextRetryAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "PaymentRef": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "Reason": {
+            "type": "character varying(500)",
+            "nullable": false
+          },
+          "RefundId": {
+            "type": "uuid",
+            "nullable": true
+          },
+          "RequestId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "RequestedBy": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "RetryCount": {
+            "type": "integer",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          },
+          "UpdatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "OrderId"
+        ]
+      }
+    },
+    "migrations": [
+      "20261123061608_InitialCreate",
+      "20261125154611_AddTransactionalOutbox",
+      "20261125171457_AddOrderFulfillment",
+      "20261126035738_AddCustomerSupport",
+      "20261126112537_AddOrderPaymentMethod",
+      "20261126115518_AddRefundOperations",
+      "20261126120000_AddVerifiedCustomerEmail",
+      "20261127010000_RemoveLegacyCustomerSupport",
+      "20261128062445_AddPartnerApiAndWebhooks"
+    ]
+  },
+  "payment_db": {
+    "tables": {
+      "outbox_messages": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "AggregateId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "LastError": {
+            "type": "character varying(500)",
+            "nullable": true
+          },
+          "NextRetryAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "Payload": {
+            "type": "jsonb",
+            "nullable": false
+          },
+          "PublishedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "RetryCount": {
+            "type": "integer",
+            "nullable": false
+          },
+          "RoutingKey": {
+            "type": "character varying(100)",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "partner_wallet_topups": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Amount": {
+            "type": "numeric(18,2)",
+            "nullable": false
+          },
+          "BalanceAfter": {
+            "type": "numeric(18,2)",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "IdempotencyKey": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "Note": {
+            "type": "character varying(500)",
+            "nullable": true
+          },
+          "PartnerId": {
+            "type": "character varying(48)",
+            "nullable": false
+          },
+          "RequestedBy": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "WalletTransactionId": {
+            "type": "uuid",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "payments": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Amount": {
+            "type": "numeric(12,2)",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "CustomerId": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "ExpiresAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "OrderId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "PaidAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "PaymentMethod": {
+            "type": "character varying(20)",
+            "nullable": false
+          },
+          "PaymentRef": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          },
+          "VnpPayDate": {
+            "type": "character varying(14)",
+            "nullable": true
+          },
+          "VnpTransactionNo": {
+            "type": "character varying(32)",
+            "nullable": true
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "refunds": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Amount": {
+            "type": "numeric(12,2)",
+            "nullable": false
+          },
+          "CompletedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "PaymentId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "ProviderRefundRef": {
+            "type": "character varying(64)",
+            "nullable": true
+          },
+          "Reason": {
+            "type": "character varying(500)",
+            "nullable": false
+          },
+          "RequestId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "RequestedBy": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "wallets": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Balance": {
+            "type": "numeric(18,2)",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "CustomerId": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "UpdatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "wallet_topups": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Amount": {
+            "type": "numeric(18,2)",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "CustomerId": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "ExpiresAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "PaidAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "PaymentRef": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          },
+          "VnpPayDate": {
+            "type": "character varying(14)",
+            "nullable": true
+          },
+          "VnpTransactionNo": {
+            "type": "character varying(32)",
+            "nullable": true
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "wallet_transactions": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Amount": {
+            "type": "numeric(18,2)",
+            "nullable": false
+          },
+          "BalanceAfter": {
+            "type": "numeric(18,2)",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "ReferenceId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Type": {
+            "type": "character varying(20)",
+            "nullable": false
+          },
+          "WalletId": {
+            "type": "uuid",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      }
+    },
+    "migrations": [
+      "20261126073729_InitialCreate",
+      "20261126081200_EnforceUniqueProviderTransaction",
+      "20261126110212_AddWalletLedger",
+      "20261126112550_AddPaymentMethod",
+      "20261128062442_AddPartnerWalletTopups",
+      "20261128143000_AddCustomerWalletTopUps"
+    ]
+  },
+  "license_db": {
+    "tables": {
+      "kinguin_mock_orders": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "EncryptedKeys": {
+            "type": "text",
+            "nullable": false
+          },
+          "OwnerId": {
+            "type": "character varying(255)",
+            "nullable": false
+          },
+          "ProductId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Quantity": {
+            "type": "integer",
+            "nullable": false
+          },
+          "SupplierProductId": {
+            "type": "character varying(128)",
+            "nullable": false
+          },
+          "TotalCost": {
+            "type": "numeric(18,2)",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(32)",
+            "nullable": false
+          },
+          "NextPublishAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "allocation_results": {
+        "columns": {
+          "OrderId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CustomerId": {
+            "type": "character varying(255)",
+            "nullable": false
+          },
+          "LastError": {
+            "type": "character varying(500)",
+            "nullable": true
+          },
+          "NextRetryAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "Payload": {
+            "type": "jsonb",
+            "nullable": false
+          },
+          "ProcessedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "PublishedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "RequestFingerprint": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "RetryCount": {
+            "type": "integer",
+            "nullable": false
+          },
+          "RoutingKey": {
+            "type": "character varying(100)",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "OrderId"
+        ]
+      },
+      "supplier_api_configurations": {
+        "columns": {
+          "Provider": {
+            "type": "character varying(32)",
+            "nullable": false
+          },
+          "EncryptedApiKey": {
+            "type": "text",
+            "nullable": false
+          },
+          "UpdatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Provider"
+        ]
+      },
+      "supplier_product_mappings": {
+        "columns": {
+          "Provider": {
+            "type": "character varying(32)",
+            "nullable": false
+          },
+          "Mode": {
+            "type": "character varying(16)",
+            "nullable": false
+          },
+          "ProductId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "SupplierProductId": {
+            "type": "character varying(128)",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Provider",
+          "Mode",
+          "ProductId"
+        ]
+      },
+      "suppliers": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Name": {
+            "type": "character varying(160)",
+            "nullable": false
+          },
+          "NormalizedName": {
+            "type": "character varying(160)",
+            "nullable": false
+          },
+          "Website": {
+            "type": "character varying(500)",
+            "nullable": true
+          },
+          "Email": {
+            "type": "character varying(255)",
+            "nullable": true
+          },
+          "Phone": {
+            "type": "character varying(80)",
+            "nullable": true
+          },
+          "Notes": {
+            "type": "character varying(2000)",
+            "nullable": true
+          },
+          "IsActive": {
+            "type": "boolean",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "UpdatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "license_import_batches": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "ProductId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "SupplierId": {
+            "type": "uuid",
+            "nullable": true
+          },
+          "SupplierName": {
+            "type": "character varying(160)",
+            "nullable": false
+          },
+          "Reference": {
+            "type": "character varying(120)",
+            "nullable": true
+          },
+          "UnitCostVnd": {
+            "type": "numeric(18,2)",
+            "nullable": true
+          },
+          "Method": {
+            "type": "character varying(16)",
+            "nullable": false
+          },
+          "ImportedBy": {
+            "type": "character varying(255)",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "Total": {
+            "type": "integer",
+            "nullable": false
+          },
+          "Imported": {
+            "type": "integer",
+            "nullable": false
+          },
+          "Duplicates": {
+            "type": "integer",
+            "nullable": false
+          },
+          "Invalid": {
+            "type": "integer",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "license_keys": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "AssignedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "CustomerId": {
+            "type": "character varying(255)",
+            "nullable": true
+          },
+          "EncryptedKey": {
+            "type": "text",
+            "nullable": false
+          },
+          "ImportBatchId": {
+            "type": "uuid",
+            "nullable": true
+          },
+          "KeyFingerprint": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "OrderId": {
+            "type": "uuid",
+            "nullable": true
+          },
+          "OrderItemId": {
+            "type": "uuid",
+            "nullable": true
+          },
+          "ProductId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "RevealedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "license_refund_guards": {
+        "columns": {
+          "OrderId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "CustomerId": {
+            "type": "character varying(255)",
+            "nullable": false
+          },
+          "FinalizedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "Mode": {
+            "type": "character varying(32)",
+            "nullable": false
+          },
+          "RequestId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "OrderId"
+        ]
+      },
+      "license_replacements": {
+        "columns": {
+          "TicketId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "CustomerId": {
+            "type": "character varying(255)",
+            "nullable": false
+          },
+          "HandledBy": {
+            "type": "character varying(255)",
+            "nullable": false
+          },
+          "NewLicenseId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "OldLicenseId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "OrderId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "OrderItemId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "ProductId": {
+            "type": "uuid",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "TicketId"
+        ]
+      }
+    },
+    "migrations": [
+      "20261125131914_InitialCreate",
+      "20261125164625_AddLicenseAllocation",
+      "20261126041503_AddLicenseReplacement",
+      "20261126105632_AddLicenseRevealTracking",
+      "20261126114323_AddLicenseRefundGuard",
+      "20261127193000_AddKinguinMockOrders",
+      "20261127200000_AddKinguinMockWorkflow",
+      "20261128090000_AddLicenseImportBatches",
+      "20261128100000_AddSuppliers",
+      "20261128110000_AddSupplierApiConfiguration"
+    ]
+  },
+  "support_db": {
+    "tables": {
+      "support_tickets": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "OrderId": {
+            "type": "uuid",
+            "nullable": true
+          },
+          "LicenseId": {
+            "type": "uuid",
+            "nullable": true
+          },
+          "CustomerId": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "Category": {
+            "type": "character varying(32)",
+            "nullable": false
+          },
+          "Subject": {
+            "type": "character varying(150)",
+            "nullable": false
+          },
+          "Description": {
+            "type": "character varying(3000)",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          },
+          "AssignedRole": {
+            "type": "character varying(32)",
+            "nullable": false
+          },
+          "HandledBy": {
+            "type": "character varying(64)",
+            "nullable": true
+          },
+          "Version": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "UpdatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "ResolutionOutcome": {
+            "type": "character varying(32)",
+            "nullable": true
+          },
+          "RejectionReason": {
+            "type": "character varying(500)",
+            "nullable": true
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "support_messages": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "TicketId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "SenderId": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "SenderRole": {
+            "type": "character varying(32)",
+            "nullable": false
+          },
+          "Content": {
+            "type": "character varying(3000)",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      },
+      "support_external_links": {
+        "columns": {
+          "TicketId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "State": {
+            "type": "text",
+            "nullable": false
+          },
+          "IssueId": {
+            "type": "text",
+            "nullable": true
+          },
+          "IssueKey": {
+            "type": "text",
+            "nullable": true
+          },
+          "ExternalStatus": {
+            "type": "text",
+            "nullable": true
+          },
+          "CommentsJson": {
+            "type": "jsonb",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "SyncedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "Version": {
+            "type": "uuid",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "TicketId"
+        ]
+      }
+    },
+    "migrations": []
+  },
+  "notification_db": {
+    "tables": {
+      "notification_messages": {
+        "columns": {
+          "Id": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "OrderId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "CustomerId": {
+            "type": "character varying(64)",
+            "nullable": false
+          },
+          "RecipientEmail": {
+            "type": "character varying(320)",
+            "nullable": false
+          },
+          "Type": {
+            "type": "character varying(20)",
+            "nullable": false
+          },
+          "Amount": {
+            "type": "numeric(12,2)",
+            "nullable": false
+          },
+          "Status": {
+            "type": "character varying(20)",
+            "nullable": false
+          },
+          "RetryCount": {
+            "type": "integer",
+            "nullable": false
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "NextRetryAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          },
+          "SentAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": true
+          },
+          "LastError": {
+            "type": "character varying(100)",
+            "nullable": true
+          },
+          "Detail": {
+            "type": "character varying(500)",
+            "nullable": true
+          }
+        },
+        "pk": [
+          "Id"
+        ]
+      }
+    },
+    "migrations": []
+  }
+}

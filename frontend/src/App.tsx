@@ -1,33 +1,39 @@
-import { MyLicensesPage } from "./pages/MyLicensesPage";
+import { PurchaseHistoryPage } from "./pages/PurchaseHistoryPage";
 
 import { Route, Routes } from "react-router-dom";
 
 import { CartProvider } from "./cart/CartContext";
 import { Navbar } from "./components/Navbar";
 
+
 import { RoleGuard } from "./auth/RoleGuard";
 import { Roles } from "./auth/roles";
 
+import { PoliciesPage, PolicyFooter } from "./pages/PoliciesPage";
 import { HomePage } from "./pages/HomePage";
 import { ProductPage } from "./pages/ProductPage";
 import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { AccountPage } from "./pages/AccountPage";
-import { OrdersPage } from "./pages/OrdersPage";
+
 import { PaymentResultPage } from "./pages/PaymentResultPage";
 import { AdminPage } from "./pages/AdminPage";
 import { LicensePage } from "./pages/LicensePage";
 import { TransactionsPage } from "./pages/TransactionsPage";
+import { SupportPage } from "./pages/SupportPage";
 import { ForbiddenPage } from "./pages/ForbiddenPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
 export default function App() {
   return (
     <CartProvider>
+      <div className="app-shell">
       <Navbar />
+      <div className="app-content">
 
       <Routes>
         {/* Public routes */}
+        <Route path="/policies" element={<PoliciesPage />} />
 
         <Route
           path="/"
@@ -49,7 +55,7 @@ export default function App() {
           path="/my-licenses"
           element={
             <RoleGuard allowedRoles={[Roles.CUSTOMER]}>
-              <MyLicensesPage />
+              <PurchaseHistoryPage licenses />
             </RoleGuard>
           }
         />
@@ -59,7 +65,7 @@ export default function App() {
           path="/orders"
           element={
             <RoleGuard allowedRoles={[Roles.CUSTOMER]}>
-              <OrdersPage />
+              <PurchaseHistoryPage />
             </RoleGuard>
           }
         />
@@ -116,6 +122,24 @@ export default function App() {
           }
         />
 
+        {/* Support Center (Customer + Staff roles) */}
+
+        <Route
+          path="/support"
+          element={
+            <RoleGuard
+              allowedRoles={[
+                Roles.CUSTOMER,
+                Roles.LICENSE_COORDINATOR,
+                Roles.TRANSACTION_AUDITOR,
+                Roles.CATALOG_MANAGER,
+              ]}
+            >
+              <SupportPage />
+            </RoleGuard>
+          }
+        />
+
         {/* Error routes */}
 
         <Route
@@ -128,6 +152,9 @@ export default function App() {
           element={<NotFoundPage />}
         />
       </Routes>
+      </div>
+      <PolicyFooter />
+      </div>
     </CartProvider>
   );
 }

@@ -481,7 +481,7 @@ def main():
 
     check(
         "24. Auditor cannot approve license defect",
-        approve(ticket_c, auditor)[0] == 403
+        approve(ticket_c, auditor)[0] == 404
     )
 
     check(

@@ -5,6 +5,7 @@ COPY gateway/Gateway.csproj gateway/
 RUN dotnet restore gateway/Gateway.csproj
 
 COPY gateway/ gateway/
+COPY shared/Infrastructure/Monitoring/ shared/Infrastructure/Monitoring/
 RUN dotnet publish gateway/Gateway.csproj \
     -c Release -o /app/publish --no-restore
 

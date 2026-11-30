@@ -1,9 +1,10 @@
+using Marketplace.Shared.Monitoring;
 using Microsoft.EntityFrameworkCore;
 using Notification.Worker;
 
 File.Delete("/tmp/notification-ready");
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration
     .GetConnectionString("NotificationDb")
@@ -22,7 +23,8 @@ builder.Services.AddSingleton<EmailSender>();
 builder.Services.AddHostedService<NotificationConsumer>();
 builder.Services.AddHostedService<EmailWorker>();
 
-using var host = builder.Build();
+var host = builder.Build();
+host.UseDlmMetrics(notification: true);
 
 await using (var scope = host.Services.CreateAsyncScope())
 {

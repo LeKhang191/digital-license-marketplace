@@ -1,13 +1,15 @@
+import { PagedRows } from "../components/PagedRows";
 import { inventoryRows, stockLevel, stockValuation } from "./inventoryMetrics";
 import { InventoryReplacementHistory } from "./InventoryReplacementHistory";
 import { vnd } from "../components/format";
+import { RefreshButton } from "../components/RefreshButton";
 import { ReceiptDialog, type ReceiptData } from "../components/ReceiptDialog";
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { SupplierIntegration } from "./SupplierIntegration";
 import { SupplierDirectory } from "./SupplierDirectory";
-import { previewLicenseFile, downloadLicenseTemplate } from "./licenseFilePreview";
+import { previewLicenseFile } from "./licenseFilePreview";
 import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
@@ -16,7 +18,6 @@ import { listProducts } from "../api/products";
 import {
   listLicenseInventory,
   listProductLicenses,
-  importLicenses,
   importLicenseFile,
   disableLicense,
   getKinguinQuote,
@@ -53,7 +54,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
   const [sources, setSources] = useState<Supplier[]>([]);
   const [sourcesError, setSourcesError] = useState("");
   const [sourcesLoading, setSourcesLoading] = useState(true);
-  const [showKinguin, setShowKinguin] = useState(true);
+  const [showKinguin, setShowKinguin] = useState(false);
   const [kinguinTab, setKinguinTab] = useState<"purchase" | "settings">("purchase");
   const [integrationBusy, setIntegrationBusy] = useState(false);
   const [sourceRef, setSourceRef] = useState("");
@@ -158,16 +159,13 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
       getKinguinQuote(productId, supplierQuantity, controller.signal)
         .then((data) => { if (!controller.signal.aborted) setSupplierQuote(data); })
         .catch((error: unknown) => {
-          if (!controller.signal.aborted) setSupplierError(error instanceof Error ? error.message : "Không thể tra cứu Kinguin");
+          if (!controller.signal.aborted) setSupplierError(error instanceof Error && error.message.includes("KINGUIN_DISABLED") ? "Kinguin đang tắt trong cấu hình triển khai. Hãy dùng nhập kho TXT/CSV." : error instanceof Error ? error.message : "Không thể tra cứu Kinguin");
         })
         .finally(() => { if (!controller.signal.aborted) setSupplierLoading(false); });
     }, 250);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [isSupplier, ready, isLicenseCoordinator, productId, supplierQuantity, supplierRefresh, showKinguin, kinguinTab, integrationBusy]);
 
-  const [mode, setMode] = useState<"manual" | "file">("manual");
-
-  const [rawKeys, setRawKeys] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [fileVersion, setFileVersion] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -344,11 +342,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
     }
   );
 
-  const manualKeys = rawKeys
-    .split(/\r?\n/)
-    .map((key) => key.trim())
-    .filter(Boolean);
-
   function productName(id: string) {
     return products.find((p) => p.id === id)?.name
       ?? `Sản phẩm ${id.slice(0, 8)} (không mở bán)`;
@@ -358,17 +351,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
     if (mockRequest || mockBusy || integrationBusy) return;
     setSupplierQuote(null);
     setProductId(id);
-    setRawKeys("");
-    setFile(null);
-    setFileVersion((v) => v + 1);
-    setResult(null);
-    setError("");
-    setSuccess("");
-  }
-
-  function changeMode(value: "manual" | "file") {
-    setMode(value);
-    setRawKeys("");
     setFile(null);
     setFileVersion((v) => v + 1);
     setResult(null);
@@ -392,36 +374,23 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
       return;
     }
 
-    if (mode === "manual") {
-      if (manualKeys.length === 0) {
-        setError("Vui lòng nhập ít nhất một Key.");
-        return;
-      }
-
-      if (manualKeys.length > 1000) {
-        setError("Chỉ được nhập tối đa 1.000 Key mỗi lần.");
-        return;
-      }
+    if (previewLoading || !preview || preview.candidates === 0 || previewError) {
+      setError("Vui lòng kiểm tra file trước khi nhập kho.");
+      return;
+    }
+    if (!file) {
+      setError("Vui lòng chọn file CSV hoặc TXT.");
+      return;
     }
 
-    if (mode === "file") {
-      if (previewLoading || !preview || preview.candidates === 0 || previewError) {
-        setError("Vui lòng kiểm tra file trước khi nhập kho."); return;
-      }
-      if (!file) {
-        setError("Vui lòng chọn file CSV hoặc TXT.");
-        return;
-      }
+    if (!/\.(csv|txt)$/i.test(file.name)) {
+      setError("Chỉ hỗ trợ file CSV và TXT.");
+      return;
+    }
 
-      if (!/\.(csv|txt)$/i.test(file.name)) {
-        setError("Chỉ hỗ trợ file CSV và TXT.");
-        return;
-      }
-
-      if (file.size === 0 || file.size > 1048576) {
-        setError("File phải có dữ liệu và không vượt quá 1 MB.");
-        return;
-      }
+    if (file.size === 0 || file.size > 1048576) {
+      setError("File phải có dữ liệu và không vượt quá 1 MB.");
+      return;
     }
 
     const cost = unitCost.trim() ? Number(unitCost) : undefined;
@@ -432,14 +401,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
     setBusy(true);
 
     try {
-      const response =
-        mode === "manual"
-          ? await importLicenses({
-              productId,
-              keys: manualKeys,
-              ...metadata,
-            })
-          : await importLicenseFile(productId, file!, metadata);
+      const response = await importLicenseFile(productId, file, metadata);
 
       setResult(response);
       setSourceRef("");
@@ -448,7 +410,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
         `Đã nhập thành công ${response.imported} Key.`
       );
 
-      setRawKeys("");
       setFile(null);
       setFileVersion((v) => v + 1);
 
@@ -536,9 +497,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
     <div className="container license-workspace">
       <h1>{isInventory ? "Quản lý kho License" : isImport ? "Nhập kho License" : isHistory ? "Lịch sử kho & nhập hàng" : "Quản lý nhà cung cấp"}</h1>
 
-      <p className="muted">
-        {isInventory ? "Theo dõi tồn kho và trạng thái license." : isImport ? "Nhập key cho sản phẩm đang mở bán trong Catalog." : isHistory ? "Theo dõi các lô nhập kho, đơn API nhà cung cấp và lịch sử đổi key." : "Quản lý nguồn nhập hàng và các kết nối API đã tích hợp."}
-      </p>
+
 
       {isInventory && <div className="grid admin-summary license-summary">
         <div className="card">
@@ -584,8 +543,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
         className="card admin-form"
         onSubmit={handleImport}
       >
-        <h2>Nhập License Key</h2>
-        <p className="muted">Chọn nguồn hàng bất kỳ; không cần API nhà cung cấp. Chỉ nhập key hợp pháp hoặc key demo được đánh dấu rõ.</p>
+        <h2>Nhập key từ file (CSV / TXT)</h2>
 
         <fieldset disabled={busy || loading}>
           <div className="license-form">
@@ -595,7 +553,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                 {sources.filter(s => s.isActive).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
               {sourcesError && <span role="alert">{sourcesError}</span>}
-              <NavLink to="/licenses/suppliers">Quản lý / thêm nhà cung cấp</NavLink>
             </label>
             <label>Mã lô / chứng từ (không bắt buộc)<input maxLength={120} value={sourceRef} onChange={e => setSourceRef(e.target.value)} /></label>
             <label>Giá nhập một key (VND, không bắt buộc)<input type="number" min="0" max="1000000000000" step="0.01" value={unitCost} onChange={e => setUnitCost(e.target.value)} /></label>
@@ -610,7 +567,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
               </select>
             </label>
             <label className="license-test-toggle"><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} disabled={!!mockRequest || mockBusy || integrationBusy} /> Hiện sản phẩm kiểm thử (theo tên/slug)</label>
-            <p className="muted">Nguồn: Catalog Service · {filteredProducts.length} sản phẩm phù hợp.</p>
             {selectedProduct && <p className="muted">Tồn kho nội bộ: {selectedInventory?.available ?? 0} key khả dụng.</p>}
             {!selectedProduct && productId && (
               <p className="muted">
@@ -619,58 +575,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
               </p>
             )}
 
-            <div className="row">
-              <button
-                type="button"
-                className={
-                  mode === "manual"
-                    ? "btn"
-                    : "btn btn-secondary"
-                }
-                onClick={() => changeMode("manual")}
-              >
-                Nhập thủ công
-              </button>
-
-              <button
-                type="button"
-                className={
-                  mode === "file"
-                    ? "btn"
-                    : "btn btn-secondary"
-                }
-                onClick={() => changeMode("file")}
-              >
-                Nhập từ file
-              </button>
-            </div>
-
-            {mode === "manual" ? (
-              <label>
-                Danh sách License Key
-
-                <textarea
-                  rows={7}
-                  value={rawKeys}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(e) =>
-                    setRawKeys(e.target.value)
-                  }
-                  placeholder={
-                    "DEMO-KEY-00001\n" +
-                    "DEMO-KEY-00002\n" +
-                    "DEMO-KEY-00003"
-                  }
-                />
-
-                <span className="muted">
-                  Mỗi dòng một Key.
-                  {` ${manualKeys.length}/1000 Key`}
-                </span>
-              </label>
-            ) : (
-              <div className="license-file-panel">
+            <div className="license-file-panel">
                 <div className="license-dropzone"
                   onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = busy || loading ? "none" : "copy"; }}
                   onDrop={e => { e.preventDefault(); if (!busy && !loading && e.dataTransfer.files.length) { setFileVersion(v => v + 1); chooseFile(e.dataTransfer.files[0]); } }}>
@@ -685,12 +590,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                     onClick={() => fileInputRef.current?.click()}>Chọn file từ máy</button>
                   <span className="muted">CSV, TXT · Tối đa 1 MB · 1.000 key</span>
                 </div>
-                <div className="license-file-templates">
-                  <span className="muted">Chưa có file đúng định dạng?</span>
-                  <button type="button" className="license-file-link" onClick={() => downloadLicenseTemplate(true)}>↓ Mẫu CSV</button>
-                  <button type="button" className="license-file-link" onClick={() => downloadLicenseTemplate(false)}>↓ Mẫu TXT</button>
-                </div>
-                <small className="muted">CSV: một cột license_key. TXT: mỗi dòng một key. File mẫu chỉ chứa key DEMO.</small>
                 {file && <div className="license-file-selected">
                   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6" /></svg>
                   <div className="license-file-name"><strong>{file.name}</strong><small className="muted">{Math.ceil(file.size / 1024)} KB</small></div>
@@ -711,7 +610,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                   <small className="muted">Ước tính tại trình duyệt. Server kiểm tra key trùng trong kho và xác nhận số lượng nhập thực tế.</small>
                 </div>}
               </div>
-            )}
 
             <div className="row">
               <button
@@ -722,14 +620,12 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                   loading ||
                   !selectedProduct?.isActive ||
                   sourcesLoading || !!sourcesError || !sources.some(s => s.id === sourceId && s.isActive) ||
-                  (mode === "manual"
-                    ? manualKeys.length === 0
-                    : !file || previewLoading || !preview || !!previewError || preview.candidates === 0)
+                  !file || previewLoading || !preview || !!previewError || preview.candidates === 0
                 }
               >
                 {busy
                   ? "Đang xử lý..."
-                  : "Nhập key vào kho"}
+                  : "Nhập kho License"}
               </button>
             </div>
           </div>
@@ -778,8 +674,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
 
       {isSupplier && <SupplierDirectory products={products} refreshVersion={refreshVersion} />}
       {isSupplier && <section className="card admin-form">
-        <h2>Kết nối API — Kinguin</h2>
-        <p className="muted">Tích hợp Kinguin · Giao dịch Mock không sử dụng tiền thật.</p>
+        <h2>Tích hợp nhà cung cấp tùy chọn — Kinguin</h2>
         <div className="supplier-actions">
           <button type="button" className="btn btn-secondary" disabled={integrationBusy || mockBusy || !!mockRequest} onClick={() => setShowKinguin(v => !v)}>{showKinguin ? "Ẩn công cụ Kinguin" : "Mở công cụ Kinguin"}</button>
           <NavLink className="btn btn-secondary" to="/licenses/history?tab=kinguin">Xem lịch sử đơn API →</NavLink>
@@ -838,7 +733,13 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
               {!canFulfillQty && <p role="status">Không đủ tồn kho cho số lượng đã chọn.</p>}
             </div>;
           })()}
-          <button type="button" className="btn btn-secondary kinguin-refresh" disabled={supplierLoading || mockBusy || !!mockRequest || integrationBusy} onClick={() => setSupplierRefresh(v => v + 1)}>Làm mới báo giá</button>
+          <RefreshButton
+            className="kinguin-refresh"
+            title="Làm mới báo giá"
+            loading={supplierLoading}
+            disabled={mockBusy || !!mockRequest || integrationBusy}
+            onClick={() => setSupplierRefresh(v => v + 1)}
+          />
                 {(supplierQuote?.mode === "Mock" || mockRequest) && (
                   <div className="kinguin-order" aria-live="polite">
                     <p className="muted">{supplierQuote?.demoAutoImport ? "Nhập kho demo tự động · Không dùng tiền thật · Key không thể kích hoạt." : "Đơn thử nghiệm cách ly, thanh toán giả lập, không giao key thật."}</p>
@@ -875,7 +776,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
 
         {historyTab === "batches" && <section className="card admin-table-container">
           <h2>Lịch sử nhập kho</h2>
-          <p className="muted">200 lô gần nhất (thủ công, CSV/TXT và Auto Import); giá vốn chỉ tính trên số key nhập thành công. Không hiển thị key.</p>
           <label>Lọc nguồn hàng<input value={batchFilter} onChange={e => setBatchFilter(e.target.value)} placeholder="Tên nhà cung cấp" /></label>
           {batchError && <p role="alert">{batchError}</p>}
           <div style={{overflowX: "auto"}}><table className="admin-table"><thead><tr><th>Thời gian / mã lô</th><th>Nguồn hàng</th><th>Sản phẩm</th><th>Phương thức</th><th>Nhập / trùng / lỗi</th><th>Giá vốn (VND)</th><th>Chứng từ</th></tr></thead><tbody>
@@ -947,7 +847,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           <div className="card"><h2>Giá vốn tồn khả dụng đã biết</h2><strong>{loading ? "—" : vnd(stockCost)}</strong></div>
           <div className="card"><h2>Key chưa có giá vốn</h2><strong>{loading ? "—" : unknownCost}</strong></div>
         </div>
-        <p className="muted">Cảnh báo cho sản phẩm đang mở bán, kể cả chưa nhập key. Giá vốn chỉ tính key khả dụng có giá nhập đã ghi nhận.</p>
         <label>Ngưỡng cảnh báo <select value={lowThreshold} onChange={e => setLowThreshold(Number(e.target.value))}>{[1,3,5,10,20].map(n => <option key={n} value={n}>{n} key</option>)}</select></label>
       </section>
       <div className="card admin-table-container">
@@ -956,47 +855,21 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
 
           <span className="spacer" />
 
-          <button
-            type="button"
-            className="refresh-btn"
+          <RefreshButton
             title="Làm mới dữ liệu"
-            aria-label="Làm mới dữ liệu"
-            aria-busy={loading || loadingKeys}
-            disabled={busy || loading || loadingKeys}
+            loading={loading || loadingKeys}
+            disabled={busy}
             onClick={() => {
               setError("");
               setSuccess("");
               setRefreshVersion((v) => v + 1);
             }}
-          >
-            <svg
-              className={
-                loading || loadingKeys
-                  ? "refresh-icon spinning"
-                  : "refresh-icon"
-              }
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M20 7v5h-5" />
-              <path d="M4 17v-5h5" />
-              <path d="M6.1 6.1A8.3 8.3 0 0 1 20 12" />
-              <path d="M4 12a8.3 8.3 0 0 0 13.9 5.9" />
-            </svg>
-          </button>
+          />
         </div>
 
         <label>Tìm trong kho <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên hoặc mã sản phẩm" /></label>
         <label>Trạng thái tồn kho <select value={stockFilter} onChange={e => setStockFilter(e.target.value)}><option value="all">Tất cả</option><option value="low">Sắp hết</option><option value="empty">Hết hàng</option><option value="ok">Đủ hàng</option></select></label>
-        <label><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} /> Hiện sản phẩm kiểm thử</label>
-        <p className="muted">Biên gộp dự kiến = giá bán hiện tại × số key có giá vốn − giá vốn tương ứng; không phải lợi nhuận thực tế, chưa tính phí và hoàn tiền.</p>
+        <label className="license-test-toggle"><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} /> Hiện sản phẩm kiểm thử</label>
         {loading ? (
           <p className="muted">Đang tải tồn kho...</p>
         ) : filteredInventory.length === 0 ? (
@@ -1004,7 +877,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
             Không tìm thấy tồn kho phù hợp.
           </p>
         ) : (
-          <table className="admin-table">
+          <PagedRows key={JSON.stringify([search,stockFilter,showTestProducts,lowThreshold])} rows={filteredInventory} render={pageRows => <div className="staff-table-scroll"><table className="admin-table">
             <thead>
               <tr>
                 <th>Sản phẩm</th>
@@ -1018,7 +891,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
             </thead>
 
             <tbody>
-              {filteredInventory.map((item) => {
+              {pageRows.map((item) => {
                 const valuation = stockValuation(item, products.find(p => p.id === item.productId)?.price);
                 const level = stockLevel(item.available, lowThreshold);
                 return (
@@ -1063,7 +936,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                 </tr>
               ); })}
             </tbody>
-          </table>
+          </table></div>} />
         )}
       </div>
 
@@ -1079,7 +952,6 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           </p>
         )}
 
-        <p className="muted">Key lỗi chưa cấp phát có thể được vô hiệu hóa để ngừng bán. Key đã giao phải xử lý qua yêu cầu hỗ trợ; không vô hiệu hóa trực tiếp.</p>
         <label>Trạng thái <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">Tất cả</option><option value="AVAILABLE">Khả dụng</option><option value="ASSIGNED">Đã cấp phát</option><option value="DISABLED">Vô hiệu hóa</option></select></label>
         {detailError && (
           <div className="alert">{detailError}</div>
@@ -1099,12 +971,8 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           )
         ) : (
           <>
-            <p className="muted">
-              Hiển thị {filteredLicenses.length} bản ghi,
-              tối đa 1.000 Key.
-            </p>
 
-            <table className="admin-table">
+            <PagedRows key={JSON.stringify([productId,statusFilter])} rows={filteredLicenses} render={pageRows => <div className="staff-table-scroll"><table className="admin-table">
               <thead>
                 <tr>
                   <th>License ID</th>
@@ -1117,7 +985,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
               </thead>
 
               <tbody>
-                {filteredLicenses.map((license) => (
+                {pageRows.map((license) => (
                   <tr key={license.id}>
                     <td>
                       <code title={license.id}>
@@ -1175,7 +1043,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>} />
           </>
         )}
       </div>

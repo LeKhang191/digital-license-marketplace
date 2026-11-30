@@ -4,19 +4,27 @@ import { listMyLicenses, revealMyLicense } from "../api/licenses";
 import { getProduct } from "../api/products";
 import type { CustomerLicense } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
+import { useLanguage } from "../i18n/LanguageContext";
 
 function LicenseCard({
   item,
   name,
+  index,
 }: {
   item: CustomerLicense;
   name: string;
+  index: number;
 }) {
   const [key, setKey] = useState<string | null>(null);
+  const [revealedAt, setRevealedAt] = useState<string | null>(
+    item.revealedAtUtc ?? null,
+  );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const confirmDialog = useRef<HTMLDialogElement>(null);
+
+  const isRevealed = Boolean(revealedAt || item.isRevealed || key !== null);
 
   useEffect(() => {
     const d = confirmDialog.current;
@@ -34,6 +42,7 @@ function LicenseCard({
     try {
       const result = await revealMyLicense(item.id);
       setKey(result.licenseKey);
+      setRevealedAt(result.revealedAtUtc ?? new Date().toISOString());
     } catch (e) {
       setMessage(
         e instanceof Error
@@ -67,17 +76,19 @@ function LicenseCard({
   }
 
   return (
-    <div className="card">
-      <h2>{name}</h2>
-
-      <p className="muted">
-        Đơn hàng: {item.orderId.slice(0, 8)}
-      </p>
-
-      <p className="muted">
-        Ngày cấp:{" "}
-        {new Date(item.assignedAtUtc).toLocaleString("vi-VN")}
-      </p>
+    <div className="purchase-license-item">
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <strong>License {index}</strong>
+        <span
+          className={
+            isRevealed
+              ? "license-status assigned"
+              : "license-status available"
+          }
+        >
+          {isRevealed ? "Đã xem key" : "Chưa mở key"}
+        </span>
+      </div>
 
       <p>
         <code style={{ overflowWrap: "anywhere" }}>
@@ -91,7 +102,7 @@ function LicenseCard({
           disabled={busy}
           onClick={handleToggleReveal}
         >
-          {busy ? "Đang tải..." : key ? "Ẩn Key" : "Hiện Key"}
+          {busy ? "Đang tải..." : key ? "Ẩn Key" : "Xem key"}
         </button>
 
         <button
@@ -101,14 +112,25 @@ function LicenseCard({
         >
           Sao chép
         </button>
+
+        {isRevealed ? (
+          <Link
+            className="btn btn-secondary"
+            to={`/support?category=INVALID_KEY&orderId=${encodeURIComponent(item.orderId)}&licenseId=${encodeURIComponent(item.id)}`}
+          >
+            Báo key lỗi
+          </Link>
+        ) : (
+          <Link
+            className="btn btn-secondary"
+            to={`/support?category=REFUND_REQUEST&orderId=${encodeURIComponent(item.orderId)}`}
+          >
+            Yêu cầu hoàn tiền (chưa mở key)
+          </Link>
+        )}
       </div>
 
       {message && <p role="status">{message}</p>}
-
-      <p className="muted">
-        Nếu Key gặp vấn đề, hãy lưu mã đơn hàng
-        để liên hệ hỗ trợ.
-      </p>
 
       <dialog
         ref={confirmDialog}
@@ -159,6 +181,7 @@ function LicenseCard({
 
 export function MyLicensesPage() {
   const { username } = useAuth();
+  const { t } = useLanguage();
   const [params] = useSearchParams();
   const orderId = params.get("orderId") || undefined;
 
@@ -169,7 +192,6 @@ export function MyLicensesPage() {
     useState<Record<string, string>>({});
 
   const [error, setError] = useState("");
-  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -222,77 +244,61 @@ export function MyLicensesPage() {
     return () => {
       cancelled = true;
     };
-  }, [orderId, version, username]);
+  }, [orderId, username]);
 
+  const groups = new Map<string, CustomerLicense[]>();
+  for (const item of items ?? []) {
+    const groupId = `${item.orderId}:${item.productId}`;
+    const group = groups.get(groupId) ?? [];
+    group.push(item);
+    groups.set(groupId, group);
+  }
   return (
-    <div className="container">
-      <h1>License của tôi</h1>
+    <div className="purchase-tab-content">
 
-      <div className="row">
-        <Link
-          to="/orders"
-          className="btn btn-secondary"
-        >
-          Đơn hàng của tôi
+      {orderId && <div className="row" style={{ alignItems: "center" }}>
+        <Link to="/orders?tab=licenses">
+          {t("Xem tất cả License", "View all Licenses")}
         </Link>
-
-        <button
-          className="btn btn-secondary"
-          onClick={() => {
-            setItems(null);
-            setVersion(v => v + 1);
-          }}
-        >
-          Làm mới
-        </button>
-
-        {orderId && (
-          <Link to="/my-licenses">
-            Xem tất cả License
-          </Link>
-        )}
-      </div>
+      </div>}
 
       {error && (
         <p className="alert">
-          {error} — Vui lòng thử lại.
+          {error} — {t("Vui lòng thử lại.", "Please try again.")}
         </p>
       )}
 
       {!items && !error && (
-        <p>Đang tải License...</p>
+        <p>{t("Đang tải License...", "Loading licenses...")}</p>
       )}
 
       {items?.length === 0 && (
         <p>
-          Chưa có License sẵn sàng.
-          Vui lòng kiểm tra trạng thái đơn hàng.
+          {t(
+            "Chưa có License sẵn sàng. Vui lòng kiểm tra trạng thái đơn hàng.",
+            "No licenses ready yet. Please check your order status.",
+          )}
         </p>
       )}
 
       {items && (
-        <>
-          <p>Tổng License: {items.length}</p>
-          <p className="muted" style={{ marginBottom: 14 }}>
-            Chính sách hoàn tiền: Hệ thống tự động hoàn tiền nếu đơn hết key khi cấp phát. Với key đã giao, vui lòng mở yêu cầu hỗ trợ kèm mã đơn nếu gặp lỗi kích hoạt để được đổi key hoặc hoàn tiền theo quy định.
-          </p>
-        </>
+        <p style={{ marginBottom: 14 }}>
+          {t("Tổng License:", "Total Licenses:")} {items.length}
+        </p>
       )}
 
       <div
         className="grid"
         style={{ gridTemplateColumns: "1fr" }}
       >
-        {items?.map(item => (
-          <LicenseCard
-            key={`${username}-${orderId}-${version}-${item.id}`}
-            item={item}
-            name={
-              names[item.productId] ??
-              `Sản phẩm ${item.productId.slice(0, 8)}`
-            }
-          />
-        ))}
+        {Array.from(groups.entries()).map(([id, group]) => {
+          const first = group[0];
+          const name = names[first.productId] ?? `Sản phẩm ${first.productId.slice(0, 8)}`;
+          return <details className="card purchase-license-group" key={`${username}-${id}`}>
+            <summary><span><strong>{name}</strong></span><span className="purchase-chevron" aria-hidden="true" /></summary>
+            <div className="purchase-license-list">{group.map((item, index) => <LicenseCard key={item.id} item={item} name={name} index={index + 1} />)}</div>
+          </details>;
+        })}
       </div>
     </div>
   );

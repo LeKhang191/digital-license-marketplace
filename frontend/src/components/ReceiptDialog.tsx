@@ -56,14 +56,14 @@ export function ReceiptDialog({
           </button>
 
           <div className="receipt-header">
-            <span className="receipt-brand">DIGITAL KEY</span>
+            <span className="receipt-brand">Digital License Marketplace</span>
             <h2>{receipt.title}</h2>
             {receipt.subtitle && <p className="muted">{receipt.subtitle}</p>}
           </div>
 
           <div className="receipt-meta">
             <div>
-              <span className="muted">Mã chứng từ</span>
+              <span className="muted">Mã tham chiếu</span>
               <code>{receipt.code}</code>
             </div>
             <div>
@@ -93,13 +93,6 @@ export function ReceiptDialog({
           <p className="muted receipt-note">{receipt.note}</p>
 
           <div className="receipt-actions no-print">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => window.print()}
-            >
-              In / Lưu PDF
-            </button>
             <button
               type="button"
               className="btn btn-secondary"
@@ -142,14 +135,13 @@ export function buildOrderReceipt(
     })),
   ];
   return {
-    title: "Chứng từ giao dịch",
-    subtitle: "Biên nhận điện tử — Digital License Marketplace",
+    title: "Chi tiết thanh toán",
     code: order.id.slice(0, 8).toUpperCase(),
     dateText: new Date(order.createdAtUtc).toLocaleString("vi-VN"),
     statusText: ORDER_STATUS_TEXT[order.status] ?? order.status,
     lines,
     totalLabel: "Tổng thanh toán",
     totalValue: vnd(order.totalAmount),
-    note: "Đây là chứng từ xác nhận giao dịch trên hệ thống, không phải hóa đơn thuế GTGT. Không chứa plaintext license key.",
+    note: "Thông tin thanh toán không thay thế hóa đơn thuế GTGT.",
   };
 }

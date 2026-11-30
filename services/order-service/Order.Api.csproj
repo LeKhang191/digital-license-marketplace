@@ -45,4 +45,7 @@
              Link="Shared/Messaging/RetryDelay.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../shared/Infrastructure/Monitoring/DlmMetrics.cs" Link="Shared/Monitoring/DlmMetrics.cs" />
+  </ItemGroup>
 </Project>

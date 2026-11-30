@@ -76,7 +76,6 @@ export function SupplierDirectory({products, refreshVersion = 0}: {products: Pro
     </div>
     <section className="card admin-form license-form">
       <div className="supplier-heading"><h2>Nguồn hàng thủ công / CSV / TXT</h2><button type="button" className="btn" disabled={busy} onClick={()=>edit()}>+ Thêm nhà cung cấp</button></div>
-      <p className="muted">Khai báo nguồn hàng không tự tạo kết nối API. Các tích hợp API có công cụ riêng bên dưới.</p>
       <div className="supplier-filters"><label>Tìm nhà cung cấp<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tên nhà cung cấp" /></label><label>Trạng thái<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Tất cả</option><option value="active">Đang hoạt động</option><option value="inactive">Ngừng hoạt động</option></select></label></div>
       {error && <p role="alert">{error} <button type="button" onClick={()=>refresh(v=>v+1)}>Thử lại</button></p>}
       {loading ? <p role="status">Đang tải...</p> : !error && !filtered.length ? <p className="muted">Không có nhà cung cấp phù hợp.</p> : null}

@@ -20,6 +20,7 @@ public static class OrderErrors
     public const string PaymentUnavailable = "PAYMENT_UNAVAILABLE";
     public const string InsufficientWalletBalance =
         "INSUFFICIENT_WALLET_BALANCE";
+    public const string InvalidQuantity = "INVALID_QUANTITY";
     public const string InvalidPaymentMethod =
         "INVALID_PAYMENT_METHOD";
 }
@@ -138,14 +139,20 @@ public sealed class OrderManager(
         {
             foreach (var item in request.Items)
             {
-                if (item.ProductId == Guid.Empty || item.Quantity is < 1 or > 10)
+                if (item.ProductId == Guid.Empty)
                     return (null, OrderErrors.ProductNotFound);
-                requestedItems[item.ProductId] =
-                    requestedItems.GetValueOrDefault(item.ProductId) + item.Quantity;
+                if (item.Quantity is < 1 or > 10)
+                    return (null, OrderErrors.InvalidQuantity);
+                var combined = requestedItems.GetValueOrDefault(item.ProductId) + item.Quantity;
+                if (combined > 10)
+                    return (null, OrderErrors.InvalidQuantity);
+                requestedItems[item.ProductId] = combined;
             }
         }
         else if (request.ProductId != Guid.Empty)
         {
+            if (request.Quantity is < 1 or > 10)
+                return (null, OrderErrors.InvalidQuantity);
             requestedItems[request.ProductId] = request.Quantity;
         }
         else
@@ -154,7 +161,7 @@ public sealed class OrderManager(
         }
 
         if (requestedItems.Values.Sum() is < 1 or > 20)
-            return (null, OrderErrors.NotPayable);
+            return (null, OrderErrors.InvalidQuantity);
 
         var resolvedLines = new List<(Guid ProductId, decimal Price, int Quantity)>();
         decimal totalAmount = 0m;

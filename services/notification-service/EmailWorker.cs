@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Marketplace.Shared.Monitoring;
 
 namespace Notification.Worker;
 
@@ -133,6 +134,8 @@ public sealed class EmailWorker(
         await db.SaveChangesAsync(ct);
 
         await transaction.CommitAsync(ct);
+
+        DlmMetrics.NotificationAttempt(message.Status == "SENT");
 
         log.LogInformation(
             "Notification {OrderId} {Type}: {Status}, failures={RetryCount}",

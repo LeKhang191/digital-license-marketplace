@@ -1,6 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { listOrders, payOrder } from "../api/orders";
 import { listProducts } from "../api/products";
 import type { Order, Product } from "../api/types";
@@ -8,8 +8,11 @@ import { useAuth } from "../auth/AuthProvider";
 import { ReceiptDialog, buildOrderReceipt, type ReceiptData } from "../components/ReceiptDialog";
 import { StatusBadge } from "../components/StatusBadge";
 import { vnd } from "../components/format";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export function OrdersPage() {
+  const { t } = useLanguage();
+  const navigate = useNavigate();
   const {
     ready,
     authenticated,
@@ -61,6 +64,11 @@ export function OrdersPage() {
 
     try {
       const order = await payOrder(id);
+
+      if (order.paymentMethod === "WALLET") {
+        navigate(`/payment/result?orderId=${encodeURIComponent(order.id)}`);
+        return;
+      }
 
       if (!order.paymentUrl) {
         throw new Error(
@@ -122,14 +130,14 @@ export function OrdersPage() {
   }
 
   return (
-    <div className="container">
+    <div className="purchase-tab-content">
       <div className="product-back">
         <Link to="/" className="btn btn-secondary">
-          ← Quay về cửa hàng
+          {t("← Quay về cửa hàng", "← Back to Store")}
         </Link>
       </div>
 
-      <h1>Đơn hàng của tôi</h1>
+
 
       {error && (
         <div className="alert">{error}</div>
@@ -179,7 +187,7 @@ export function OrdersPage() {
                 onClick={() => repay(o.id)}
               >
                 {payingId === o.id
-                  ? "Đang tạo liên kết..."
+                  ? "Đang xử lý thanh toán..."
                   : "Thanh toán lại"}
               </button>
             )}
@@ -197,7 +205,7 @@ export function OrdersPage() {
                   className="btn btn-secondary"
                   onClick={() => setReceipt(buildOrderReceipt(o, productName))}
                 >
-                  Xem chứng từ
+                  {t("Xem chi tiết thanh toán", "View payment details")}
                 </button>
               </div>
             )}
@@ -208,14 +216,21 @@ export function OrdersPage() {
                   Đã thanh toán. Đơn hàng đang được xử lý.
                   Vui lòng không thanh toán lại.
                 </p>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ marginTop: 8 }}
-                  onClick={() => setReceipt(buildOrderReceipt(o, productName))}
-                >
-                  Xem chứng từ
-                </button>
+                <div className="supplier-actions" style={{ marginTop: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setReceipt(buildOrderReceipt(o, productName))}
+                  >
+                    {t("Xem chi tiết thanh toán", "View payment details")}
+                  </button>
+                  <Link
+                    className="btn btn-secondary"
+                    to={`/support?category=KEY_NOT_RECEIVED&orderId=${encodeURIComponent(o.id)}`}
+                  >
+                    Gửi phiếu hỗ trợ
+                  </Link>
+                </div>
               </div>
             )}
 
@@ -226,7 +241,7 @@ export function OrdersPage() {
                   className="btn btn-secondary"
                   onClick={() => setReceipt(buildOrderReceipt(o, productName))}
                 >
-                  Xem chứng từ
+                  {t("Xem chi tiết thanh toán", "View payment details")}
                 </button>
               </div>
             )}

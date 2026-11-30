@@ -19,3 +19,11 @@ export function stockValuation(row: LicenseInventory, price?: number) {
   return { knownKeys, knownCost, unknownKeys: row.available - knownKeys,
     estimatedMargin: price === undefined || knownKeys === 0 ? null : price * knownKeys - knownCost };
 }
+
+export function variantLabel(product: Pick<Product, "name" | "platform" | "region" | "edition">) {
+  return [product.name, product.platform, product.region, product.edition].filter(Boolean).join(" · ");
+}
+
+export function matchesVariant(product: Product | undefined, filters: { platform: string; region: string; edition: string }) {
+  return (["platform", "region", "edition"] as const).every(field => !filters[field] || product?.[field] === filters[field]);
+}

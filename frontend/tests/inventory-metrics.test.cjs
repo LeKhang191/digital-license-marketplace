@@ -17,3 +17,13 @@ assert.equal(stockValuation(rows[1],50000).estimatedMargin,null);
 assert.equal(stockValuation({...row,availableKnownCostVnd:0},50000).estimatedMargin,150000);
 assert.equal(stockValuation({productId:'legacy',total:2,available:2,assigned:0,disabled:0},50000).unknownKeys,2);
 console.log('PASS: 14 inventory metrics assertions');
+
+const { variantLabel, matchesVariant } = require(process.argv[2]);
+const steam = {name:'Game',platform:'Steam',region:'Global',edition:'Standard'};
+assert.equal(variantLabel(steam),'Game · Steam · Global · Standard');
+assert.equal(variantLabel({name:'Legacy'}),'Legacy');
+assert.equal(matchesVariant(steam,{platform:'Steam',region:'Global',edition:''}),true);
+assert.equal(matchesVariant(steam,{platform:'Xbox',region:'',edition:''}),false);
+assert.equal(matchesVariant(undefined,{platform:'',region:'',edition:''}),true);
+assert.equal(matchesVariant(undefined,{platform:'Steam',region:'',edition:''}),false);
+console.log('PASS: 6 variant assertions');

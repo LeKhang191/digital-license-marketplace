@@ -1046,6 +1046,54 @@
         "pk": [
           "TicketId"
         ]
+      },
+      "inventory_history_start": {
+        "columns": {
+          "StartedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          }
+        },
+        "pk": []
+      },
+      "inventory_movements": {
+        "columns": {
+          "Id": {
+            "type": "bigint",
+            "nullable": false
+          },
+          "ProductId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "LicenseId": {
+            "type": "uuid",
+            "nullable": false
+          },
+          "OrderId": {
+            "type": "uuid",
+            "nullable": true
+          },
+          "Kind": {
+            "type": "text",
+            "nullable": false
+          },
+          "UnitCostVnd": {
+            "type": "numeric(18,2)",
+            "nullable": true
+          },
+          "Method": {
+            "type": "text",
+            "nullable": true
+          },
+          "CreatedAtUtc": {
+            "type": "timestamp with time zone",
+            "nullable": false
+          }
+        },
+        "pk": [
+          "Id"
+        ]
       }
     },
     "migrations": [
@@ -1058,7 +1106,8 @@
       "20261127200000_AddKinguinMockWorkflow",
       "20261128090000_AddLicenseImportBatches",
       "20261128100000_AddSuppliers",
-      "20261128110000_AddSupplierApiConfiguration"
+      "20261128110000_AddSupplierApiConfiguration",
+      "20261130230000_AddInventoryMovements"
     ]
   },
   "support_db": {

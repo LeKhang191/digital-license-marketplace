@@ -1,5 +1,6 @@
+import { InventoryMovements } from "./InventoryMovements";
 import { PagedRows } from "../components/PagedRows";
-import { inventoryRows, stockLevel, stockValuation } from "./inventoryMetrics";
+import { inventoryRows, stockLevel, stockValuation, variantLabel, matchesVariant } from "./inventoryMetrics";
 import { InventoryReplacementHistory } from "./InventoryReplacementHistory";
 import { vnd } from "../components/format";
 import { RefreshButton } from "../components/RefreshButton";
@@ -46,8 +47,8 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const initialHistoryTab = params.get("tab");
-  const [historyTab, setHistoryTab] = useState<"batches" | "kinguin" | "replacements">(
-    initialHistoryTab === "kinguin" || initialHistoryTab === "replacements" ? initialHistoryTab : "batches"
+  const [historyTab, setHistoryTab] = useState<"batches" | "kinguin" | "replacements" | "movements">(
+    initialHistoryTab === "kinguin" || initialHistoryTab === "replacements" || initialHistoryTab === "movements" ? initialHistoryTab : "batches"
   );
   const [batchReceipt, setBatchReceipt] = useState<ReceiptData | null>(null);
   const [sourceId, setSourceId] = useState(() => params.get("supplier") ?? "");
@@ -64,6 +65,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
   const [batchFilter, setBatchFilter] = useState("");
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
+  const [variantFilters, setVariantFilters] = useState({platform: "", region: "", edition: ""});
   const [lowThreshold, setLowThreshold] = useState(5);
   const [statusFilter, setStatusFilter] = useState("all");
   const [showTestProducts, setShowTestProducts] = useState(false);
@@ -215,7 +217,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
   const [refreshVersion, setRefreshVersion] = useState(0);
   useEffect(() => {
     const t = params.get("tab");
-    if (isHistory && (t === "batches" || t === "kinguin" || t === "replacements")) setHistoryTab(t);
+    if (isHistory && (t === "batches" || t === "kinguin" || t === "replacements" || t === "movements")) setHistoryTab(t);
   }, [isHistory, params]);
   useEffect(() => {
     if (!ready || !isLicenseCoordinator || !isHistory) return;
@@ -343,8 +345,8 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
   );
 
   function productName(id: string) {
-    return products.find((p) => p.id === id)?.name
-      ?? `Sản phẩm ${id.slice(0, 8)} (không mở bán)`;
+    const product = products.find(p => p.id === id);
+    return product ? variantLabel(product) : `Sản phẩm không mở bán (${id.slice(0, 8)})`;
   }
 
   function changeProduct(id: string) {
@@ -481,7 +483,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
 
   const matches = (name: string) => name.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"));
   const isTestProduct = (p: Product) => /^TEST(?:\s|$)/i.test(p.name) || /^(?:license-vault-test|allocation-)/i.test(p.slug);
-  const filteredProducts = products.filter(p => p.isActive && (showTestProducts || !isTestProduct(p)) && matches(p.name + " " + p.slug));
+  const filteredProducts = products.filter(p => p.isActive && (showTestProducts || !isTestProduct(p)) && matches(variantLabel(p)));
   const activeStockProducts = products.filter(p => p.isActive && (showTestProducts || !isTestProduct(p)));
   const allStockRows = inventoryRows(inventory, activeStockProducts).filter(row => showTestProducts || !products.some(p => p.id === row.productId && isTestProduct(p)));
   const activeIds = new Set(activeStockProducts.map(p => p.id));
@@ -489,7 +491,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
   const emptyCount = allStockRows.filter(row => activeIds.has(row.productId) && row.available === 0).length;
   const stockCost = allStockRows.reduce((sum, row) => sum + stockValuation(row).knownCost, 0);
   const unknownCost = allStockRows.reduce((sum, row) => sum + stockValuation(row).unknownKeys, 0);
-  const filteredInventory = allStockRows.filter(item => matches(productName(item.productId) + " " + item.productId) &&
+  const filteredInventory = allStockRows.filter(item => matches(productName(item.productId)) && matchesVariant(products.find(p => p.id === item.productId), variantFilters) &&
     (stockFilter === "all" || stockLevel(item.available, lowThreshold) === stockFilter));
   const filteredLicenses = licenses.filter(item => statusFilter === "all" || item.status === statusFilter);
 
@@ -557,16 +559,16 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
             <label>Mã lô / chứng từ (không bắt buộc)<input maxLength={120} value={sourceRef} onChange={e => setSourceRef(e.target.value)} /></label>
             <label>Giá nhập một key (VND, không bắt buộc)<input type="number" min="0" max="1000000000000" step="0.01" value={unitCost} onChange={e => setUnitCost(e.target.value)} /></label>
             <label>Tìm sản phẩm trong Catalog
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên game hoặc slug" disabled={!!mockRequest || mockBusy || integrationBusy} />
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên game, nền tảng, khu vực" disabled={!!mockRequest || mockBusy || integrationBusy} />
             </label>
             <label>Sản phẩm đang mở bán
               <select required value={productId} onChange={e => changeProduct(e.target.value)} disabled={loading || !!mockRequest || mockBusy || integrationBusy}>
                 <option value="">Chọn sản phẩm</option>
-                {selectedProduct && !filteredProducts.some(p => p.id === productId) && <option value={productId}>{selectedProduct.name}</option>}
-                {filteredProducts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {selectedProduct && !filteredProducts.some(p => p.id === productId) && <option value={productId}>{variantLabel(selectedProduct)}</option>}
+                {filteredProducts.map(p => <option key={p.id} value={p.id}>{variantLabel(p)}</option>)}
               </select>
             </label>
-            <label className="license-test-toggle"><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} disabled={!!mockRequest || mockBusy || integrationBusy} /> Hiện sản phẩm kiểm thử (theo tên/slug)</label>
+            <label className="license-test-toggle"><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} disabled={!!mockRequest || mockBusy || integrationBusy} /> Hiện sản phẩm kiểm thử</label>
             {selectedProduct && <p className="muted">Tồn kho nội bộ: {selectedInventory?.available ?? 0} key khả dụng.</p>}
             {!selectedProduct && productId && (
               <p className="muted">
@@ -688,13 +690,13 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
         <div className="kinguin-selector">
             {loading && <p role="status">Đang tải sản phẩm...</p>}
             <label>Tìm sản phẩm trong Catalog
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên game hoặc slug" disabled={!!mockRequest || mockBusy || integrationBusy} />
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên game, nền tảng, khu vực" disabled={!!mockRequest || mockBusy || integrationBusy} />
             </label>
             <label>Sản phẩm đang mở bán
               <select required value={productId} onChange={e => changeProduct(e.target.value)} disabled={loading || !!mockRequest || mockBusy || integrationBusy}>
                 <option value="">Chọn sản phẩm</option>
-                {selectedProduct && !filteredProducts.some(p => p.id === productId) && <option value={productId}>{selectedProduct.name}</option>}
-                {filteredProducts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {selectedProduct && !filteredProducts.some(p => p.id === productId) && <option value={productId}>{variantLabel(selectedProduct)}</option>}
+                {filteredProducts.map(p => <option key={p.id} value={p.id}>{variantLabel(p)}</option>)}
               </select>
             </label>
             <label className="license-test-toggle"><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} disabled={!!mockRequest || mockBusy || integrationBusy} /> Hiện sản phẩm kiểm thử</label>
@@ -769,7 +771,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
 
       {isHistory && <>
         <div className="history-tabs" role="tablist" aria-label="Phân loại lịch sử">
-          {([["batches", "Lịch sử nhập kho"], ["kinguin", "Đơn API Kinguin"], ["replacements", "Lịch sử đổi key"]] as const).map(([id, label]) => (
+          {([["batches", "Lịch sử nhập kho"], ["kinguin", "Đơn API Kinguin"], ["replacements", "Lịch sử đổi key"], ["movements", "Nhập xuất kho"]] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={historyTab === id} className={`btn ${historyTab === id ? "" : "btn-secondary"}`} onClick={() => setHistoryTab(id)}>{label}</button>
           ))}
         </div>
@@ -778,8 +780,8 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           <h2>Lịch sử nhập kho</h2>
           <label>Lọc nguồn hàng<input value={batchFilter} onChange={e => setBatchFilter(e.target.value)} placeholder="Tên nhà cung cấp" /></label>
           {batchError && <p role="alert">{batchError}</p>}
-          <div style={{overflowX: "auto"}}><table className="admin-table"><thead><tr><th>Thời gian / mã lô</th><th>Nguồn hàng</th><th>Sản phẩm</th><th>Phương thức</th><th>Nhập / trùng / lỗi</th><th>Giá vốn (VND)</th><th>Chứng từ</th></tr></thead><tbody>
-            {batches.filter(b => b.supplierName.toLowerCase().includes(batchFilter.trim().toLowerCase())).map(b => <tr key={b.id}>
+          <PagedRows key={batchFilter} rows={batches.filter(b => b.supplierName.toLowerCase().includes(batchFilter.trim().toLowerCase()))} render={pageRows => <div style={{overflowX: "auto"}}><table className="admin-table"><thead><tr><th>Thời gian / mã lô</th><th>Nguồn hàng</th><th>Sản phẩm</th><th>Phương thức</th><th>Nhập / trùng / lỗi</th><th>Giá vốn (VND)</th><th>Chứng từ</th></tr></thead><tbody>
+            {pageRows.map(b => <tr key={b.id}>
               <td>{new Date(b.createdAtUtc).toLocaleString("vi-VN")}<br />{b.reference || b.id.slice(0,8)}</td><td>{b.supplierName}</td><td>{productName(b.productId)}</td><td>{b.method}</td><td>{b.imported} / {b.duplicates} / {b.invalid}</td><td>{b.unitCostVnd == null ? "Chưa khai báo" : vnd(b.unitCostVnd * b.imported)}</td>
               <td><button type="button" className="btn btn-secondary" onClick={() => setBatchReceipt({
                 title: "Phiếu nhập kho",
@@ -800,7 +802,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                 note: "Phiếu nhập kho nội bộ; không chứa plaintext license key.",
               })}>Xem phiếu</button></td>
             </tr>)}
-          </tbody></table></div>
+          </tbody></table></div>} />
           {!batches.length && !batchError && <p className="muted">Chưa có lô nhập được ghi nhận.</p>}
         </section>}
 
@@ -823,12 +825,18 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           </section>
         </>}
 
+        {historyTab === "movements" && <>
+          <section className="card admin-form license-form"><label>Sản phẩm
+            <select value={productId} onChange={e => changeProduct(e.target.value)}><option value="">Chọn sản phẩm</option>{products.map(p => <option key={p.id} value={p.id}>{variantLabel(p)}</option>)}</select>
+          </label></section>
+          {productId && <InventoryMovements key={`${productId}-${refreshVersion}`} productId={productId} />}
+        </>}
         {historyTab === "replacements" && <>
           <section className="card admin-form license-form">
             <label>Chọn sản phẩm để xem lịch sử đổi key
               <select value={productId} onChange={e => changeProduct(e.target.value)}>
                 <option value="">Chọn sản phẩm</option>
-                {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {products.map(p => <option key={p.id} value={p.id}>{variantLabel(p)}</option>)}
               </select>
             </label>
           </section>
@@ -844,7 +852,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
         <div className="grid admin-summary license-summary">
           <div className="card"><h2>Sắp hết hàng</h2><strong>{loading ? "—" : lowCount}</strong></div>
           <div className="card"><h2>Hết hàng</h2><strong>{loading ? "—" : emptyCount}</strong></div>
-          <div className="card"><h2>Giá vốn tồn khả dụng đã biết</h2><strong>{loading ? "—" : vnd(stockCost)}</strong></div>
+          <div className="card"><h2>Giá trị tồn kho</h2><strong>{loading ? "—" : vnd(stockCost)}</strong></div>
           <div className="card"><h2>Key chưa có giá vốn</h2><strong>{loading ? "—" : unknownCost}</strong></div>
         </div>
         <label>Ngưỡng cảnh báo <select value={lowThreshold} onChange={e => setLowThreshold(Number(e.target.value))}>{[1,3,5,10,20].map(n => <option key={n} value={n}>{n} key</option>)}</select></label>
@@ -867,7 +875,8 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           />
         </div>
 
-        <label>Tìm trong kho <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên hoặc mã sản phẩm" /></label>
+        <label>Tìm trong kho <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên game, nền tảng, khu vực" /></label>
+        {([ ["platform", "Nền tảng"], ["region", "Khu vực"], ["edition", "Phiên bản"] ] as const).map(([field, label]) => <label key={field}>{label}<select value={variantFilters[field]} onChange={e => setVariantFilters(old => ({...old, [field]: e.target.value}))}><option value="">Tất cả</option>{[...new Set(products.map(p => p[field]).filter((v): v is string => !!v))].sort().map(v => <option key={v} value={v}>{v}</option>)}</select></label>)}
         <label>Trạng thái tồn kho <select value={stockFilter} onChange={e => setStockFilter(e.target.value)}><option value="all">Tất cả</option><option value="low">Sắp hết</option><option value="empty">Hết hàng</option><option value="ok">Đủ hàng</option></select></label>
         <label className="license-test-toggle"><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} /> Hiện sản phẩm kiểm thử</label>
         {loading ? (
@@ -877,7 +886,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
             Không tìm thấy tồn kho phù hợp.
           </p>
         ) : (
-          <PagedRows key={JSON.stringify([search,stockFilter,showTestProducts,lowThreshold])} rows={filteredInventory} render={pageRows => <div className="staff-table-scroll"><table className="admin-table">
+          <PagedRows key={JSON.stringify([search,stockFilter,showTestProducts,lowThreshold,variantFilters])} rows={filteredInventory} render={pageRows => <div className="staff-table-scroll"><table className="admin-table">
             <thead>
               <tr>
                 <th>Sản phẩm</th>
@@ -885,7 +894,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                 <th>Khả dụng</th>
                 <th>Đã cấp</th>
                 <th>Vô hiệu hóa</th>
-                <th>Cảnh báo</th><th>Giá vốn tồn khả dụng</th><th>Biên gộp dự kiến</th>
+                <th>Cảnh báo</th><th>Giá vốn tồn khả dụng</th><th>Lãi gộp dự kiến (key có giá vốn)</th>
                 <th>Thao tác</th>
               </tr>
             </thead>

@@ -16,8 +16,17 @@ builder.Services.AddDbContext<CatalogDbContext>(
     options => options.UseNpgsql(connectionString)
 );
 
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<CheapSharkProvider>();
+builder.Services.AddHostedService<PriceSyncWorker>();
+builder.Services.AddHttpClient("CheapShark", client =>
+{
+    client.BaseAddress = new Uri("https://www.cheapshark.com/api/1.0/");
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("DigitalLicenseMarketplace/1.0");
+    client.Timeout = TimeSpan.FromSeconds(8);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHttpClient<IgdbMetadataProvider>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(8);

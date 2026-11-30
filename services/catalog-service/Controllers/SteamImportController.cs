@@ -55,7 +55,7 @@ public sealed class SteamImportController(IProductService products, IgdbMetadata
         var (product, conflict) = await products.CreateAsync(new ProductUpsertRequest
         {
             Name = metadata.Name, Slug = $"steam-{id}", Category = "Game", Description = metadata.Description,
-            Price = price.Value, IsActive = false, ImportedMetadata = metadata
+            Price = price.Value, IsActive = false, ImportedMetadata = metadata, Platform = "Steam", FamilyCode = $"steam-{id}"
         }, ct);
         return conflict ? Conflict(new { error = "This Steam game already exists." }) : StatusCode(201, product);
     }

@@ -519,3 +519,25 @@ credentials/
 /dlm-*.txt
 security-reports/
 .sonarqube/
+
+# Local regression outputs
+/build.txt
+/migrate.txt
+/sku.txt
+/family.txt
+/shark.txt
+/pricing.txt
+/frontend.txt
+/auth.txt
+/license.txt
+/commerce.txt
+/check.txt
+/debug.txt
+/recover.txt
+/loop.txt
+/vite.txt
+/git.txt
+/concurrency.txt
+/reliability.txt
+/mock.txt
+/import.txt

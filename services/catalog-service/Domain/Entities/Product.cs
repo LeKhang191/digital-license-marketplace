@@ -11,6 +11,22 @@ public sealed class Product
 
     public string? SteamMetadataJson { get; set; }
 
+    public string? Platform { get; set; }
+    public string? Region { get; set; }
+    public string? Edition { get; set; }
+    public string? FamilyCode { get; set; }
+    public Guid ProductFamilyId { get; set; }
+
+    public string? CheapSharkGameId { get; set; }
+    public string? CheapSharkTitle { get; set; }
+    public decimal? ReferencePriceUsd { get; set; }
+    public decimal? ReferenceExchangeRate { get; set; }
+    public DateTime? ReferenceSyncedAtUtc { get; set; }
+
+    public string PricingMode { get; set; } = "Manual";
+    public decimal PricingAdjustment { get; set; }
+    public decimal MinimumPrice { get; set; }
+
     public decimal Price { get; set; }
     public bool IsActive { get; set; } = true;
 

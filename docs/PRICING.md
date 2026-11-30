@@ -1,0 +1,8 @@
+# Catalog pricing
+
+- Existing products migrate to Manual without changing their selling price or ID.
+- Manager links a PC variant to a verified CheapShark game, sets a USD/VND rate, then saves either a manual price, percentage adjustment or VND adjustment. Percentage 0 follows the reference price. The floor applies to reference-based modes. Prices are rounded to whole VND in reference-based modes.
+- Each explicit refresh recalculates using the saved rule. Manual prices stay fixed. Relinking, unlinking or changing platform/region/edition resets the rule to Manual. Legacy direct price edits also reset the rule. Metadata-only clients can send preservePrice=true.
+- CheapShark is a cross-store USD reference, not a supplier cost or a regional quote. Validate editions and regions manually. Do not run bulk polling: the provider recommends user-initiated requests; scheduled background refresh is opt-in via CHEAPSHARK_SCHEDULED_SYNC_ENABLED=true, only after confirming the use case with CheapShark. It is disabled by default, uses one Catalog instance, processes at most one eligible active product per interval (60–1440 minutes; CHEAPSHARK_SCHEDULED_SYNC_MINUTES), backs failed products off for 24 hours, and never modifies Manual prices. Keep it disabled during the ordinary regression.
+- Migration adds a PostgreSQL trigger and append-only application history of actual price changes (old/new price, source, actor, timestamp). History survives product deletion. Catalog Manager and Transaction Auditor can read it; customers cannot. Historical changes before migration are not reconstructed. Direct SQL changes may have no actor.
+- Run test-cheapshark.py and test-pricing.py with CHEAPSHARK_MODE=Mock. test-all.sh includes both in Mock mode. Restore Live after tests.

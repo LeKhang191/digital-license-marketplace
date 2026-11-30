@@ -74,6 +74,9 @@ services:
       context: .
       dockerfile: services/catalog-service/Dockerfile
     environment:
+      CheapShark__Mode: ${CHEAPSHARK_MODE:-Live}
+      CheapShark__ScheduledSyncEnabled: ${CHEAPSHARK_SCHEDULED_SYNC_ENABLED:-false}
+      CheapShark__ScheduledSyncMinutes: ${CHEAPSHARK_SCHEDULED_SYNC_MINUTES:-60}
       Igdb__ClientId: ${IGDB_CLIENT_ID:-}
       Igdb__ClientSecret: ${IGDB_CLIENT_SECRET:-}
       ConnectionStrings__CatalogDb: "Host=postgres;Port=5432;Database=catalog_db;Username=app;Password=${DB_PASSWORD}"

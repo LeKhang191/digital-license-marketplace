@@ -1,3 +1,4 @@
+import { PriceAudit } from "../components/PriceAudit";
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { RefreshButton } from "../components/RefreshButton";
@@ -57,5 +58,6 @@ export function TransactionsPage() {
         </div>
       </>}
     </div>
+    <PriceAudit />
   </div>;
 }

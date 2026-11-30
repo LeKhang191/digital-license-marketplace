@@ -1,3 +1,4 @@
+import { PriceReference } from "../components/PriceReference";
 import { PagedRows } from "../components/PagedRows";
 
 import { useEffect, useState } from "react";
@@ -21,6 +22,7 @@ import { GameImport } from "../components/GameImport";
 import { vnd } from "../components/format";
 
 const EMPTY_FORM: ProductUpsertRequest = {
+  platform: "", region: "", edition: "", familyCode: "",
   name: "",
   slug: "",
   description: "",
@@ -53,6 +55,7 @@ export function AdminPage() {
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [pricingBusy, setPricingBusy] = useState(false);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -99,6 +102,8 @@ export function AdminPage() {
 
   function openEditForm(product: Product) {
     setForm({
+      platform: product.platform ?? "", region: product.region ?? "",
+      edition: product.edition ?? "", familyCode: product.familyCode ?? "",
       name: product.name,
       slug: product.slug,
       description: product.description,
@@ -121,6 +126,7 @@ export function AdminPage() {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (pricingBusy) return;
 
     setError("");
     setSuccess("");
@@ -139,10 +145,10 @@ export function AdminPage() {
 
     try {
       if (editingId) {
-        await updateProduct(editingId, form);
+        await updateProduct(editingId, {...form, preservePrice: true});
         setSuccess("Cập nhật sản phẩm thành công.");
       } else {
-        await createProduct(form);
+        await createProduct({...form, familyCode: form.familyCode || generateSlug(form.name).slice(0,120).replace(/-+$/, "")});
         setSuccess("Tạo sản phẩm thành công.");
       }
 
@@ -171,6 +177,7 @@ export function AdminPage() {
         description: product.description,
         category: product.category,
         price: product.price,
+        preservePrice: true,
         isActive: !product.isActive,
       });
 
@@ -372,6 +379,16 @@ export function AdminPage() {
               </label>
 
               <label>
+                Mã nhóm sản phẩm
+                <input maxLength={120} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={form.familyCode ?? ""}
+                  onChange={e => setForm(old => ({...old, familyCode: e.target.value}))} />
+              </label>
+              {([ ["platform", "Nền tảng", ["Steam", "PC", "GOG", "Epic Games", "PlayStation", "Xbox", "Nintendo", "Other"]], ["region", "Khu vực", ["Global", "Vietnam", "Asia", "Europe", "North America", "Other"]], ["edition", "Phiên bản", ["Standard", "Deluxe", "Ultimate", "Complete", "Other"]] ] as const).map(([key,label,choices]) => (
+                <label key={key}>{label}<select value={form[key] ?? ""} onChange={e => setForm(old => ({...old, [key]: e.target.value}))}>
+                  <option value="">Chọn {label.toLowerCase()}</option>{[...new Set<string>([...choices, ...(form[key] ? [form[key]!] : [])])].map(v => <option key={v} value={v}>{v}</option>)}
+                </select></label>
+              ))}
+              {!editingId && <label>
                 Giá (VNĐ)
                 <input
                   type="number"
@@ -387,7 +404,7 @@ export function AdminPage() {
                     }))
                   }
                 />
-              </label>
+              </label>}
 
               <label className="admin-form-full">
                 Mô tả
@@ -420,8 +437,11 @@ export function AdminPage() {
               </label>
             </div>
 
+            {editingId && <PriceReference key={editingId} id={editingId} name={form.name}
+              pc={["pc", "steam", "gog", "epic", "epic games"].includes((products.find(p => p.id === editingId)?.platform ?? "").toLowerCase())}
+              onBusy={setPricingBusy} onPrice={price => {setForm(old => ({...old, price})); setProducts(old => old.map(p => p.id === editingId ? {...p, price} : p));}} />}
             <div className="row">
-              <button type="submit" className="btn">
+              <button type="submit" className="btn" disabled={pricingBusy}>
                 {saving
                   ? "Đang lưu..."
                   : editingId
@@ -433,6 +453,7 @@ export function AdminPage() {
                 type="button"
                 className="btn btn-secondary"
                 onClick={closeForm}
+                disabled={pricingBusy}
               >
                 Hủy
               </button>
@@ -440,6 +461,8 @@ export function AdminPage() {
           </fieldset>
         </form>
       )}
+
+
 
       <div className="admin-catalog-filter">
         <label>Tìm sản phẩm<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên game, Steam App ID hoặc danh mục" /></label>
@@ -476,6 +499,7 @@ export function AdminPage() {
                     <div className="muted">
                       {product.slug}
                     </div>
+                    <div className="muted">{[product.platform, product.region, product.edition].filter(Boolean).join(" · ")}</div>
                   </td>
 
                   <td>{product.category}</td>

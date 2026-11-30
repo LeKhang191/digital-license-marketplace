@@ -65,6 +65,14 @@ public sealed class ProductsController(
             : Ok(product);
     }
 
+    [HttpGet("{id:guid}/variants")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Variants(Guid id, CancellationToken ct)
+    {
+        var variants = await products.VariantsAsync(id, ct);
+        return variants is null ? NotFound() : Ok(variants);
+    }
+
     // Catalog Manager: Create product
     [HttpPost]
     [Authorize(Policy = "CatalogManagerOnly")]

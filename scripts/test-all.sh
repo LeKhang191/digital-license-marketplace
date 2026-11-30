@@ -19,10 +19,16 @@ run() {
     echo "TEST_EXIT=$rc" | tee -a "$log"
     if ((rc == 0)); then ((pass+=1)); else ((fail+=1)); fi
 }
-for log in auth.txt license.txt commerce.txt frontend.txt; do : > "$log"; done
-for s in test-catalog-permissions.sh test-license-permissions.sh test-order-permissions.sh; do run auth.txt "$s"; done
+for log in auth.txt license.txt commerce.txt frontend.txt pricing.txt; do : > "$log"; done
+for s in test-catalog-permissions.sh test-license-permissions.sh test-order-permissions.sh test-sku.py; do run auth.txt "$s"; done
 for s in test-inventory-management.py test-license-allocation.py test-license-replacement.py test-customer-ownership.py; do run license.txt "$s"; done
 for s in test-wallet-core.py test-wallet-payment.py test-cart-checkout.py test-refund-integration.py test-customer-support.py test-jira-integration.py; do run commerce.txt "$s"; done
+if [[ "$(docker compose exec -T catalog printenv CheapShark__Mode 2>/dev/null)" == Mock ]]; then
+    run pricing.txt test-cheapshark.py
+    run pricing.txt test-pricing.py
+else
+    echo "SKIP: CheapShark tests require Mock mode" | tee -a pricing.txt; ((skip+=2))
+fi
 if (cd frontend && npm ci && npm run build) 2>&1 | tee frontend.txt; then ((pass+=1)); else ((fail+=1)); fi
 # Separate profiles are intentional: no automatic scaling, outages, or supplier mode changes.
 for s in test-license-concurrency.py test-refund-reliability.py test-kinguin-mock-workflow.py test-kinguin-auto-import.py; do

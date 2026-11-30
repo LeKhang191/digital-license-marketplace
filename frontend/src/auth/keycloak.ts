@@ -1,6 +1,8 @@
 import Keycloak from "keycloak-js";
 import { config } from "../config";
 
+if (!config.keycloakUrl || !config.realm || !config.clientId) throw new Error("Thiếu cấu hình đăng nhập");
+
 export const keycloak = new Keycloak({
   url: config.keycloakUrl,
   realm: config.realm,
@@ -25,7 +27,7 @@ export async function getToken(): Promise<string | undefined> {
   try {
     await keycloak.updateToken(30);
   } catch {
-    keycloak.login();
+    keycloak.clearToken();
     return undefined;
   }
   return keycloak.token;

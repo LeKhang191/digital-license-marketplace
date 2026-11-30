@@ -9,7 +9,7 @@ using Npgsql;
 namespace Catalog.Api.Application.Services;
 
 public sealed class ProductService(
-    CatalogDbContext db
+    CatalogDbContext db, IHttpContextAccessor context
 ) : IProductService
 {
     public async Task<PagedProducts> ListAsync(
@@ -54,6 +54,18 @@ public sealed class ProductService(
         return new PagedProducts(items, page, pageSize, total);
     }
 
+    public async Task<IReadOnlyList<ProductResponse>?> VariantsAsync(Guid id, CancellationToken ct)
+    {
+        var selected = await db.Products.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == id && p.IsActive, ct);
+        if (selected is null) return null;
+        var variants = await db.Products.AsNoTracking()
+            .Where(p => p.IsActive && p.ProductFamilyId == selected.ProductFamilyId)
+            .OrderBy(p => p.Platform).ThenBy(p => p.Region).ThenBy(p => p.Edition)
+            .ThenBy(p => p.Name).ThenBy(p => p.Id).ToListAsync(ct);
+        return variants.Select(ProductResponse.From).ToList();
+    }
+
     public async Task<ProductResponse?> GetAsync(
         Guid id,
         CancellationToken ct)
@@ -73,14 +85,19 @@ public sealed class ProductService(
         CancellationToken ct)
     {
         var product = new Product();
+        request.PreservePrice = false;
         Apply(product, request);
 
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        product.ProductFamilyId = await ResolveFamilyAsync(product.FamilyCode, ct);
         db.Products.Add(product);
 
         try
         {
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
+        catch (DbUpdateConcurrencyException) { return (null, true); }
         catch (DbUpdateException ex)
             when (IsUniqueViolation(ex))
         {
@@ -101,12 +118,21 @@ public sealed class ProductService(
         if (product is null)
             return (null, false);
 
+        var oldCode = product.FamilyCode;
+        var oldPrice = product.Price;
         Apply(product, request);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (oldCode != product.FamilyCode)
+            product.ProductFamilyId = await ResolveFamilyAsync(product.FamilyCode, ct);
+        if (oldPrice != product.Price) PricingRules.Reset(product);
+        await PricingRules.Audit(db, "Manual", context.HttpContext?.User.FindFirst("sub")?.Value, context.HttpContext?.User.FindFirst("preferred_username")?.Value, ct);
 
         try
         {
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
         }
+        catch (DbUpdateConcurrencyException) { return (null, true); }
         catch (DbUpdateException ex)
             when (IsUniqueViolation(ex))
         {
@@ -132,6 +158,18 @@ public sealed class ProductService(
         return true;
     }
 
+    private async Task<Guid> ResolveFamilyAsync(string? code, CancellationToken ct)
+    {
+        var id = Guid.NewGuid();
+        // Concurrent requests for the same code converge on one parent. Null codes are standalone.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO product_families ("Id", "Code") VALUES ({id}, {code})
+            ON CONFLICT ("Code") DO NOTHING
+            """, ct);
+        return code is null ? id : await db.ProductFamilies.AsNoTracking()
+            .Where(f => f.Code == code).Select(f => f.Id).SingleAsync(ct);
+    }
+
     private static void Apply(
         Product product,
         ProductUpsertRequest request)
@@ -142,7 +180,25 @@ public sealed class ProductService(
         product.Slug = request.Slug.Trim();
         product.Description = request.Description.Trim();
         product.Category = request.Category.Trim();
-        product.Price = request.Price;
+        // A changed variant identity requires a fresh, explicit price mapping.
+        if ((request.Platform is not null && !string.Equals(product.Platform ?? "", request.Platform.Trim(), StringComparison.OrdinalIgnoreCase))
+            || (request.Region is not null && !string.Equals(product.Region ?? "", request.Region.Trim(), StringComparison.OrdinalIgnoreCase))
+            || (request.Edition is not null && !string.Equals(product.Edition ?? "", request.Edition.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            product.CheapSharkGameId = null; product.CheapSharkTitle = null;
+            product.ReferencePriceUsd = null; product.ReferenceExchangeRate = null; product.ReferenceSyncedAtUtc = null;
+            PricingRules.Reset(product);
+        }
+        // Null means an older client omitted the field; empty string clears it.
+        if (request.Platform is not null)
+            product.Platform = string.IsNullOrWhiteSpace(request.Platform) ? null : request.Platform.Trim();
+        if (request.Region is not null)
+            product.Region = string.IsNullOrWhiteSpace(request.Region) ? null : request.Region.Trim();
+        if (request.Edition is not null)
+            product.Edition = string.IsNullOrWhiteSpace(request.Edition) ? null : request.Edition.Trim();
+        if (request.FamilyCode is not null)
+            product.FamilyCode = string.IsNullOrWhiteSpace(request.FamilyCode) ? null : request.FamilyCode.Trim();
+        if (!request.PreservePrice) product.Price = request.Price;
         product.IsActive = request.IsActive;
         product.UpdatedAtUtc = DateTime.UtcNow;
     }

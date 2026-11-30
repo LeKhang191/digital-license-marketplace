@@ -5,6 +5,10 @@ export interface SteamMetadata {
 }
 
 export interface Product {
+  platform?: string | null;
+  region?: string | null;
+  edition?: string | null;
+  familyCode?: string | null;
   steam?: SteamMetadata | null;
   id: string;
   name: string;
@@ -50,6 +54,11 @@ export interface Order {
 
 
 export interface ProductUpsertRequest {
+  preservePrice?: boolean;
+  platform?: string | null;
+  region?: string | null;
+  edition?: string | null;
+  familyCode?: string | null;
   name: string;
   slug: string;
   description: string;

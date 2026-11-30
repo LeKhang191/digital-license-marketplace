@@ -40,6 +40,8 @@ export function listManagedProducts(params: {
   );
 }
 
+export const listVariants = (id: string) => api<Product[]>(`/catalog/products/${id}/variants`);
+
 export const getProduct = (id: string) =>
   api<Product>(`/catalog/products/${id}`);
 

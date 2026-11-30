@@ -61,15 +61,59 @@ namespace Catalog.Api.Infrastructure.Persistence.Migrations
                     b.Property<string>("SteamMetadataJson")
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("UpdatedAtUtc")
+                    b.Property<DateTime>("UpdatedAtUtc").IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Edition")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("FamilyCode")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Platform")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("ProductFamilyId").HasColumnType("uuid");
+
+                    b.Property<string>("CheapSharkGameId").HasMaxLength(20).HasColumnType("character varying(20)");
+                    b.Property<string>("CheapSharkTitle").HasMaxLength(200).HasColumnType("character varying(200)");
+                    b.Property<decimal?>("ReferencePriceUsd").HasPrecision(12, 2).HasColumnType("numeric(12,2)");
+                    b.Property<decimal?>("ReferenceExchangeRate").HasPrecision(12, 2).HasColumnType("numeric(12,2)");
+                    b.Property<DateTime?>("ReferenceSyncedAtUtc").HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PricingMode").IsRequired().ValueGeneratedOnAdd().HasMaxLength(20).HasColumnType("character varying(20)").HasDefaultValue("Manual");
+                    b.Property<decimal>("PricingAdjustment").ValueGeneratedOnAdd().HasPrecision(12, 2).HasColumnType("numeric(12,2)").HasDefaultValue(0m);
+                    b.Property<decimal>("MinimumPrice").ValueGeneratedOnAdd().HasPrecision(12, 2).HasColumnType("numeric(12,2)").HasDefaultValue(0m);
+
                     b.HasKey("Id");
+                    b.HasIndex("ProductFamilyId");
+
+                    b.HasIndex("FamilyCode");
 
                     b.HasIndex("Slug")
                         .IsUnique();
 
                     b.ToTable("products", (string)null);
+                });
+            modelBuilder.Entity("Catalog.Api.Domain.Entities.ProductFamily", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid");
+                    b.Property<string>("Code").HasMaxLength(120).HasColumnType("character varying(120)");
+                    b.HasKey("Id");
+                    b.HasIndex("Code").IsUnique();
+                    b.ToTable("product_families", (string)null);
+                });
+            modelBuilder.Entity("Catalog.Api.Domain.Entities.Product", b =>
+                {
+                    b.HasOne("Catalog.Api.Domain.Entities.ProductFamily", null).WithMany()
+                        .HasForeignKey("ProductFamilyId").OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 #pragma warning restore 612, 618
         }

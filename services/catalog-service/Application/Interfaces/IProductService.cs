@@ -14,6 +14,8 @@ public interface IProductService
         bool includeInactive = false
     );
 
+    Task<IReadOnlyList<ProductResponse>?> VariantsAsync(Guid id, CancellationToken ct);
+
     Task<ProductResponse?> GetAsync(
         Guid id,
         CancellationToken ct

@@ -19,10 +19,24 @@ public sealed class ProductUpsertRequest
     [Required, StringLength(80, MinimumLength = 2)]
     public string Category { get; set; } = "";
 
+    [StringLength(40)]
+    public string? Platform { get; set; }
+
+    [StringLength(40)]
+    public string? Region { get; set; }
+
+    [StringLength(80)]
+    public string? Edition { get; set; }
+
+    [StringLength(120)]
+    [RegularExpression("^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+    public string? FamilyCode { get; set; }
+
     [Range(typeof(decimal), "0", "9999999999.99")]
     public decimal Price { get; set; }
 
     public bool IsActive { get; set; } = true;
+    public bool PreservePrice { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore]
     public SteamMetadata? ImportedMetadata { get; set; }
@@ -38,14 +52,20 @@ public sealed record ProductResponse(
     bool IsActive,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
-    SteamMetadata? Steam
+    SteamMetadata? Steam,
+    string? Platform,
+    string? Region,
+    string? Edition,
+    string? FamilyCode,
+    Guid ProductFamilyId
 )
 {
     public static ProductResponse From(Product p) => new(
         p.Id, p.Name, p.Slug, p.Description,
         p.Category, p.Price, p.IsActive,
         p.CreatedAtUtc, p.UpdatedAtUtc,
-        p.SteamMetadataJson is null ? null : System.Text.Json.JsonSerializer.Deserialize<SteamMetadata>(p.SteamMetadataJson)
+        p.SteamMetadataJson is null ? null : System.Text.Json.JsonSerializer.Deserialize<SteamMetadata>(p.SteamMetadataJson),
+        p.Platform, p.Region, p.Edition, p.FamilyCode, p.ProductFamilyId
     );
 }
 

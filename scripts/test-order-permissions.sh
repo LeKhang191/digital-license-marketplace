@@ -109,27 +109,25 @@ LICENSE_TOKEN=$(get_token license_coordinator)
 AUDITOR_TOKEN=$(get_token transaction_auditor)
 
 echo
-echo "===== SELECT ACTIVE PRODUCT ====="
-
-PRODUCTS=$(curl -fsS --max-time 15 \
-    "$API/catalog/products?pageSize=100")
-
-# Use only products with available inventory in this local test database.
-STOCK_IDS=$(docker compose exec -T postgres psql -X -U app -d license_db \
-    -v ON_ERROR_STOP=1 -Atc \
-    'SELECT DISTINCT "ProductId" FROM license_keys WHERE "Status" = '\''AVAILABLE'\'';' \
-    | jq -Rsc 'split("\n") | map(select(length > 0))')
-PRODUCT_ID=$(echo "$PRODUCTS" | jq -r --argjson stock "$STOCK_IDS" \
-    '[.items[] | select(.isActive == true and .price > 0) |
-      select(.id as $id | $stock | index($id) != null)]
-    | .[0].id // empty')
-
-PRODUCT_PRICE=$(echo "$PRODUCTS" | jq -r \
-    --arg id "$PRODUCT_ID" \
-    '.items[] | select(.id == $id) | .price')
-
-if [[ -z "$PRODUCT_ID" ]]; then
-    echo "ERROR: No active product with available inventory found."
+echo "===== CREATE ISOLATED DEMO PRODUCT ====="
+RUN_ID=$(python3 -c 'import uuid; print(uuid.uuid4().hex)')
+FIXTURE=$(jq -n --arg slug "test-order-$RUN_ID" '{
+    name: $slug, slug: $slug, description: "Local regression fixture",
+    category: "Game", price: 100000, isActive: true
+}')
+STATUS=$(request POST "$API/catalog/products" "$MANAGER_TOKEN" "$FIXTURE")
+if [[ "$STATUS" != 201 ]]; then
+    echo "ERROR: Demo product creation failed (HTTP $STATUS)"
+    exit 1
+fi
+PRODUCT_ID=$(jq -er '.id | select(type == "string" and length > 0)' "$RESPONSE")
+PRODUCT_PRICE=$(jq -er '.price | select(type == "number" and . > 0)' "$RESPONSE")
+IMPORT=$(jq -n --arg id "$PRODUCT_ID" --arg run "$RUN_ID" '{
+    productId: $id, keys: [range(0; 12) | "DEMO-ORDER-" + $run + "-" + (tostring)]
+}')
+STATUS=$(request POST "$API/licenses/import" "$LICENSE_TOKEN" "$IMPORT")
+if [[ "$STATUS" != 200 ]] || ! jq -e '.imported == 12' "$RESPONSE" >/dev/null; then
+    echo "ERROR: Demo inventory setup failed (HTTP $STATUS)"
     exit 1
 fi
 
@@ -206,7 +204,7 @@ check "Customer create order" 201 "$STATUS"
 
 if [[ "$STATUS" != "201" ]]; then
     echo "Cannot continue without a test order."
-    echo "Check VNPay configuration and Catalog Service."
+    echo "Check demo inventory and Order/Catalog service logs."
     exit 1
 fi
 

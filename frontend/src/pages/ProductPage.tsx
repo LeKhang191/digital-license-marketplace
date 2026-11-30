@@ -1,7 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { getProduct } from "../api/products";
+import { getProduct, listVariants } from "../api/products";
 import type { Product } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import { useCart } from "../cart/CartContext";
@@ -22,6 +22,7 @@ export function ProductPage() {
   } = useAuth();
 
   const [product, setProduct] = useState<Product | null>(null);
+  const [variants, setVariants] = useState<Product[]>([]);
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [addedNotice, setAddedNotice] = useState(false);
@@ -40,6 +41,7 @@ export function ProductPage() {
     let cancelled = false;
 
     setProduct(null);
+    setVariants([]);
     setError(null);
     setQuantity(1);
 
@@ -48,6 +50,7 @@ export function ProductPage() {
     getProduct(id)
       .then((data) => {
         if (!cancelled) setProduct(data);
+        if (data.familyCode) void listVariants(data.id).then(items => { if (!cancelled) setVariants(items); }).catch(() => { /* detail remains usable */ });
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message);
@@ -108,10 +111,15 @@ export function ProductPage() {
           </div>
 
           <h1>{product.name}</h1>
+          {(product.platform || product.region || product.edition) && <p className="muted">{[product.platform, product.region, product.edition].filter(Boolean).join(" · ")}</p>}
+          {variants.length > 1 && <label>
+            {t("Chọn phiên bản", "Choose variant")}
+            <select value={product.id} onChange={e => navigate(`/products/${e.target.value}`)}>
+              {variants.map(v => <option key={v.id} value={v.id}>{[v.name, v.platform, v.region, v.edition, vnd(v.price)].filter(Boolean).join(" · ")}</option>)}
+            </select>
+          </label>}
 
-          <p>
-            {product.description || t("Chưa có mô tả.", "No description available.")}
-          </p>
+          {product.description && <p>{product.description}</p>}
 
           <p className="price" style={{ fontSize: 24 }}>
             {vnd(product.price)}
@@ -192,15 +200,15 @@ export function ProductPage() {
         </div>
         </div>
       {product.steam && <section className="steam-details card">
-        <h2>Thông tin game</h2><p>Nguồn metadata: {product.steam.source ?? "Steam"}</p>
-        <p>{product.steam.genres.join(" · ")}</p>
-        <p>Nhà phát triển: {product.steam.developers.join(", ") || "—"}</p>
-        <p>Nhà phát hành: {product.steam.publishers.join(", ") || "—"}</p>
-        <p>Ngày phát hành: {product.steam.releaseDate || "—"}</p>
+        <h2>Thông tin game</h2>
+        {!!product.steam.genres.length && <p>{product.steam.genres.join(" · ")}</p>}
+        {!!product.steam.developers.length && <p>Nhà phát triển: {product.steam.developers.join(", ")}</p>}
+        {!!product.steam.publishers.length && <p>Nhà phát hành: {product.steam.publishers.join(", ")}</p>}
+        {product.steam.releaseDate && <p>Ngày phát hành: {product.steam.releaseDate}</p>}
         <a href={`https://store.steampowered.com/app/${product.steam.appId}/`} target="_blank" rel="noopener noreferrer">Steam Store ↗</a>
         {product.steam.trailerUrl && <video controls preload="none" src={product.steam.trailerUrl} />}
         {!!product.steam.screenshots.length && <><h2>Hình ảnh trong game</h2><div className="steam-gallery">{product.steam.screenshots.map((url,i)=><a key={i} href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt={`Screenshot ${i+1}`} loading="lazy"/></a>)}</div></>}
-        <h2>Cấu hình PC</h2><div className="steam-requirements"><div><h3>Tối thiểu</h3><p>{product.steam.minimumRequirements || "Chưa có thông tin"}</p></div><div><h3>Khuyến nghị</h3><p>{product.steam.recommendedRequirements || "Chưa có thông tin"}</p></div></div>
+        {(product.steam.minimumRequirements || product.steam.recommendedRequirements) && <><h2>Cấu hình PC</h2><div className="steam-requirements">{product.steam.minimumRequirements && <div><h3>Tối thiểu</h3><p>{product.steam.minimumRequirements}</p></div>}{product.steam.recommendedRequirements && <div><h3>Khuyến nghị</h3><p>{product.steam.recommendedRequirements}</p></div>}</div></>}
       </section>}
 
         </>

@@ -62,7 +62,7 @@ function ScopedCart({ children, scope }: { children: ReactNode; scope: string | 
 
   function addItem(product: Product, quantity: number) {
     const image = product.steam?.posterImage || product.steam?.headerImage || undefined;
-    change(prev => mergeItems(prev, [{ productId: product.id, name: product.name,
+    change(prev => mergeItems(prev, [{ productId: product.id, name: [product.name, product.platform, product.region, product.edition].filter(Boolean).join(" · "),
       price: product.price, image, quantity: normalizeQuantity(quantity) }]));
   }
 

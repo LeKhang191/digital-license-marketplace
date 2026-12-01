@@ -102,6 +102,7 @@ export function AdminPage() {
 
   function openEditForm(product: Product) {
     setForm({
+      warrantyDays: product.warrantyDays ?? null,
       platform: product.platform ?? "", region: product.region ?? "",
       edition: product.edition ?? "", familyCode: product.familyCode ?? "",
       name: product.name,
@@ -388,6 +389,7 @@ export function AdminPage() {
                   <option value="">Chọn {label.toLowerCase()}</option>{[...new Set<string>([...choices, ...(form[key] ? [form[key]!] : [])])].map(v => <option key={v} value={v}>{v}</option>)}
                 </select></label>
               ))}
+              <label>Thời hạn bảo hành (ngày)<input type="number" min={0} max={3650} step={1} value={form.warrantyDays ?? ""} onChange={e => setForm(old => ({...old, warrantyDays: e.target.value === "" ? null : Number(e.target.value)}))}/></label>
               {!editingId && <label>
                 Giá (VNĐ)
                 <input

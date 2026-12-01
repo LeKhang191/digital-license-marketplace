@@ -7,7 +7,7 @@ public sealed record CatalogProduct(
     Guid Id,
     string Name,
     decimal Price,
-    bool IsActive);
+    bool IsActive, int? WarrantyDays = null, string? Platform = null);
 
 public interface ICatalogClient
 {

@@ -198,6 +198,7 @@ public sealed class ProductService(
             product.Edition = string.IsNullOrWhiteSpace(request.Edition) ? null : request.Edition.Trim();
         if (request.FamilyCode is not null)
             product.FamilyCode = string.IsNullOrWhiteSpace(request.FamilyCode) ? null : request.FamilyCode.Trim();
+        if (request.WarrantyDays.HasValue) product.WarrantyDays = request.WarrantyDays;
         if (!request.PreservePrice) product.Price = request.Price;
         product.IsActive = request.IsActive;
         product.UpdatedAtUtc = DateTime.UtcNow;

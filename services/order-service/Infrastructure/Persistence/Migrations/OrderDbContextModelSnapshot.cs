@@ -115,6 +115,10 @@ namespace OrderService.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("OrderService.Domain.Entities.OrderItem", b =>
                 {
+                    b.Property<int?>("WarrantyDays").HasColumnType("integer");
+
+                    b.Property<string>("ActivationPlatform").HasColumnType("text");
+
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");

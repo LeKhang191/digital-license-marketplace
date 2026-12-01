@@ -35,6 +35,9 @@ public sealed class ProductUpsertRequest
     [Range(typeof(decimal), "0", "9999999999.99")]
     public decimal Price { get; set; }
 
+    [Range(0, 3650)]
+    public int? WarrantyDays { get; set; }
+
     public bool IsActive { get; set; } = true;
     public bool PreservePrice { get; set; }
 
@@ -57,7 +60,8 @@ public sealed record ProductResponse(
     string? Region,
     string? Edition,
     string? FamilyCode,
-    Guid ProductFamilyId
+    Guid ProductFamilyId,
+    int? WarrantyDays
 )
 {
     public static ProductResponse From(Product p) => new(
@@ -65,7 +69,7 @@ public sealed record ProductResponse(
         p.Category, p.Price, p.IsActive,
         p.CreatedAtUtc, p.UpdatedAtUtc,
         p.SteamMetadataJson is null ? null : System.Text.Json.JsonSerializer.Deserialize<SteamMetadata>(p.SteamMetadataJson),
-        p.Platform, p.Region, p.Edition, p.FamilyCode, p.ProductFamilyId
+        p.Platform, p.Region, p.Edition, p.FamilyCode, p.ProductFamilyId, p.WarrantyDays
     );
 }
 

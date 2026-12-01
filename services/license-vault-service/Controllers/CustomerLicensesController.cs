@@ -21,7 +21,7 @@ public sealed class CustomerLicensesController(
     IHttpClientFactory clients
 ) : ControllerBase
 {
-    private sealed record OrderItem(Guid Id, Guid ProductId);
+    private sealed record OrderItem(Guid Id, Guid ProductId, int? WarrantyDays, DateTime? WarrantyExpiresAtUtc, string? ActivationPlatform);
 
     private sealed record OrderInfo(
         Guid Id,
@@ -137,6 +137,8 @@ public sealed class CustomerLicensesController(
             return Ok(rows.Where(k =>
                 byId.TryGetValue(k.OrderId!.Value, out var order) &&
                 Eligible(order, k.OrderId, k.OrderItemId, k.ProductId))
+                .Select(k => new { k.Id, k.ProductId, k.OrderId, k.OrderItemId, k.Status, k.AssignedAtUtc, k.RevealedAtUtc, k.isRevealed,
+                    warranty = byId[k.OrderId!.Value].Items.Where(i => i.Id == k.OrderItemId).Select(i => new { i.WarrantyDays, i.WarrantyExpiresAtUtc, i.ActivationPlatform }).Single() })
                 .ToList());
         }
         catch (Exception ex) when (

@@ -24,6 +24,8 @@ namespace Catalog.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Catalog.Api.Domain.Entities.Product", b =>
                 {
+                    b.Property<int?>("WarrantyDays").HasColumnType("integer");
+
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");

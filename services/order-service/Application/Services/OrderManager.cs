@@ -163,7 +163,7 @@ public sealed class OrderManager(
         if (requestedItems.Values.Sum() is < 1 or > 20)
             return (null, OrderErrors.InvalidQuantity);
 
-        var resolvedLines = new List<(Guid ProductId, decimal Price, int Quantity)>();
+        var resolvedLines = new List<(Guid ProductId, decimal Price, int Quantity, int? WarrantyDays, string? Platform)>();
         decimal totalAmount = 0m;
 
         foreach (var (productId, qty) in requestedItems)
@@ -182,7 +182,7 @@ public sealed class OrderManager(
             if (available.Value < qty)
                 return (null, OrderErrors.InsufficientStock);
 
-            resolvedLines.Add((product.Id, product.Price, qty));
+            resolvedLines.Add((product.Id, product.Price, qty, product.WarrantyDays, product.Platform));
             totalAmount += product.Price * qty;
         }
 
@@ -205,7 +205,9 @@ public sealed class OrderManager(
                 {
                     OrderId = order.Id,
                     ProductId = line.ProductId,
-                    Price = line.Price
+                    Price = line.Price,
+                    WarrantyDays = line.WarrantyDays,
+                    ActivationPlatform = line.Platform
                 });
             }
         }

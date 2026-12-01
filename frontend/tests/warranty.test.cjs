@@ -1,0 +1,10 @@
+const assert = require('node:assert/strict');
+const {warrantyLabel, activationGuide} = require(process.argv[2]);
+const expiry='2027-01-01T00:00:00Z';
+assert.match(warrantyLabel(), /Chưa có/);
+assert.match(warrantyLabel({warrantyDays:0}), /Không có/);
+assert.match(warrantyLabel({warrantyDays:30}), /Chưa xác định/);
+assert.match(warrantyLabel({warrantyDays:30,warrantyExpiresAtUtc:expiry}, Date.parse(expiry)-1), /^Còn/);
+assert.match(warrantyLabel({warrantyDays:30,warrantyExpiresAtUtc:expiry}, Date.parse(expiry)), /^Hết/);
+for (const [platform,match] of [['Steam',/Steam/],['Xbox',/Microsoft/],['PlayStation',/PlayStation/],['GOG',/GOG/],['Epic Games',/Epic/],['Other',/liên hệ/]]) assert.match(activationGuide(platform),match);
+console.log('PASS: 11 warranty and activation assertions');

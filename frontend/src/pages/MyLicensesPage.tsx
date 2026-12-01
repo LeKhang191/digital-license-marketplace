@@ -4,6 +4,7 @@ import { listMyLicenses, revealMyLicense } from "../api/licenses";
 import { getProduct } from "../api/products";
 import type { CustomerLicense } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
+import { activationGuide, warrantyLabel } from "./warranty";
 import { useLanguage } from "../i18n/LanguageContext";
 
 function LicenseCard({
@@ -90,6 +91,8 @@ function LicenseCard({
         </span>
       </div>
 
+      <p>{warrantyLabel(item.warranty)}</p>
+      <details><summary>Hướng dẫn kích hoạt</summary><p>{activationGuide(item.warranty?.activationPlatform)}</p></details>
       <p>
         <code style={{ overflowWrap: "anywhere" }}>
           {key ?? "•••••-•••••-•••••"}
@@ -118,7 +121,7 @@ function LicenseCard({
             className="btn btn-secondary"
             to={`/support?category=INVALID_KEY&orderId=${encodeURIComponent(item.orderId)}&licenseId=${encodeURIComponent(item.id)}`}
           >
-            Báo key lỗi
+            Báo key lỗi / bảo hành
           </Link>
         ) : (
           <Link

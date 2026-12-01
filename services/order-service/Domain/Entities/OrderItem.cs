@@ -9,6 +9,8 @@ public sealed class OrderItem
     // Logical FK -> Catalog.Product.Id (khác database nên không có ràng buộc thật)
     public Guid ProductId { get; set; }
 
+    public int? WarrantyDays { get; set; }
+    public string? ActivationPlatform { get; set; }
     public decimal Price { get; set; }
 
     public Order? Order { get; set; }

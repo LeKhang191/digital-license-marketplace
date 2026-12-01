@@ -5,6 +5,7 @@ export interface SteamMetadata {
 }
 
 export interface Product {
+  warrantyDays?: number | null;
   platform?: string | null;
   region?: string | null;
   edition?: string | null;
@@ -54,6 +55,7 @@ export interface Order {
 
 
 export interface ProductUpsertRequest {
+  warrantyDays?: number | null;
   preservePrice?: boolean;
   platform?: string | null;
   region?: string | null;
@@ -114,6 +116,7 @@ export interface ImportLicensesResponse {
 }
 
 export interface CustomerLicense {
+  warranty?: { warrantyDays?: number | null; warrantyExpiresAtUtc?: string | null; activationPlatform?: string | null };
   id: string;
   productId: string;
   orderId: string;

@@ -27,6 +27,7 @@ public sealed class Product
     public decimal PricingAdjustment { get; set; }
     public decimal MinimumPrice { get; set; }
 
+    public int? WarrantyDays { get; set; }
     public decimal Price { get; set; }
     public bool IsActive { get; set; } = true;
 

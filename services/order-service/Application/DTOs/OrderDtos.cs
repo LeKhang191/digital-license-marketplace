@@ -22,7 +22,10 @@ public sealed class CreateOrderRequest
 public sealed record OrderItemResponse(
     Guid Id,
     Guid ProductId,
-    decimal Price);
+    decimal Price,
+    int? WarrantyDays = null,
+    DateTime? WarrantyExpiresAtUtc = null,
+    string? ActivationPlatform = null);
 
 public sealed record OrderResponse(
     Guid Id,
@@ -42,7 +45,9 @@ public sealed record OrderResponse(
         o.TotalAmount,
         o.CreatedAtUtc,
         o.Items
-            .Select(i => new OrderItemResponse(i.Id, i.ProductId, i.Price))
+            .Select(i => new OrderItemResponse(i.Id, i.ProductId, i.Price, i.WarrantyDays,
+                i.WarrantyDays is > 0 && o.PaidAtUtc.HasValue ? o.PaidAtUtc.Value.AddDays(i.WarrantyDays.Value) : null,
+                i.ActivationPlatform))
             .ToList(),
         FulfillmentStatus: fulfillmentStatus ?? (o.Status switch
         {

@@ -121,6 +121,7 @@ export function ProductPage() {
 
           {product.description && <p>{product.description}</p>}
 
+          {product.warrantyDays != null && <p>{product.warrantyDays > 0 ? `Bảo hành ${product.warrantyDays} ngày` : "Không có bảo hành theo thời hạn"}</p>}
           <p className="price" style={{ fontSize: 24 }}>
             {vnd(product.price)}
           </p>

@@ -2,6 +2,7 @@ import { CoordinatorActivation, LicensePolicySummary } from "../components/Licen
 import { InventoryMovements } from "./InventoryMovements";
 import { PagedRows } from "../components/PagedRows";
 import { inventoryRows, stockLevel, stockValuation, variantLabel, matchesVariant } from "./inventoryMetrics";
+import { licenseSummary, downloadCsv } from "./businessMetrics";
 import { InventoryReplacementHistory } from "./InventoryReplacementHistory";
 import { vnd } from "../components/format";
 import { RefreshButton } from "../components/RefreshButton";
@@ -906,6 +907,21 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           />
         </div>
 
+        {!loading && (() => {
+          const lic = licenseSummary(filteredInventory, lowThreshold);
+          return <div className="grid admin-summary" style={{ marginBottom: 14 }}>
+            <div className="card"><h2>Khả dụng / Đã giữ</h2><strong>{lic.available} / {lic.reserved}</strong><div className="muted">Đã cấp: {lic.assigned}</div></div>
+            <div className="card"><h2>Thiếu / Sắp hết</h2><strong>{lic.outOfStock} / {lic.lowStock}</strong><div className="muted">Vô hiệu hóa: {lic.disabled} ({lic.disabledRatePct ?? 0}%)</div></div>
+            <div className="card"><h2>Giá vốn đã biết</h2><strong>{vnd(lic.knownCostVnd)}</strong><div className="muted">Độ phủ: {lic.costCoveragePct == null ? "—" : `${lic.costCoveragePct}%`} · Chưa rõ: {lic.unknownCostKeys} key</div></div>
+          </div>;
+        })()}
+        <div className="row" style={{ marginBottom: 8 }}>
+          <button type="button" className="btn btn-secondary" disabled={loading || !filteredInventory.length} onClick={() => downloadCsv(
+            "inventory-report.csv",
+            ["San pham", "Tong", "Kha dung", "Da giu", "Da cap", "Vo hieu hoa", "Gia von da biet VND", "Key chua ro gia"],
+            filteredInventory.map(r => [productName(r.productId), r.total, r.available, r.reserved ?? 0, r.assigned, r.disabled, r.availableKnownCostVnd ?? 0, Math.max(0, r.available - (r.availableKnownCostKeys ?? 0))]),
+          )}>Xuất CSV tồn kho</button>
+        </div>
         <label>Tìm trong kho <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên game, nền tảng, khu vực" /></label>
         {([ ["platform", "Nền tảng"], ["region", "Khu vực"], ["edition", "Phiên bản"] ] as const).map(([field, label]) => <label key={field}>{label}<select value={variantFilters[field]} onChange={e => setVariantFilters(old => ({...old, [field]: e.target.value}))}><option value="">Tất cả</option>{[...new Set(products.map(p => p[field]).filter((v): v is string => !!v))].sort().map(v => <option key={v} value={v}>{v}</option>)}</select></label>)}
         <label>Trạng thái tồn kho <select value={stockFilter} onChange={e => setStockFilter(e.target.value)}><option value="all">Tất cả</option><option value="low">Sắp hết</option><option value="empty">Hết hàng</option><option value="ok">Đủ hàng</option></select></label>

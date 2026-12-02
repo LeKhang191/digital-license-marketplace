@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import { listProducts } from "../api/products";
 import type { Product } from "../api/types";
 import { useLanguage } from "../i18n/LanguageContext";
+import { downloadCsv, promotionSummary } from "./businessMetrics";
 
 type Draft = { id: string; name: string; startsAtUtc: string; endsAtUtc: string; discountPercent: number; revision: number; rulesJson: string; state: "DRAFT" | "SCHEDULED" | "STOPPED"; quantityLimit?: number | null; customerLimit?: number | null; voucherCode?: string | null; voucherAmount?: number | null; stockTarget?: number | null };
 type Preview = { productId: string; name: string; basePrice: number; finalPrice: number; actualDiscountPercent: number; excluded: boolean; floorApplied: boolean };
@@ -149,7 +150,18 @@ export function PromotionsPage() {
       <div className="row"><button className="btn" disabled={busy || !start || !end || end <= start || (voucherRequired && !voucherCode.trim())}>{t("Lưu bản nháp", "Save draft")}</button><button type="button" className="btn btn-secondary" disabled={busy} onClick={reset}>{t("Hủy", "Cancel")}</button></div>
     </form>
     {error && <p role="alert">{error}</p>}
-    <div className="card"><h2>{t("Chiến dịch", "Campaigns")}</h2>
+    {(() => {
+      const ps = promotionSummary(rows);
+      return <div className="grid admin-summary" style={{ marginBottom: 14 }}>
+        <div className="card"><h2>{t("Bản nháp / Lên lịch", "Draft / Scheduled")}</h2><strong>{ps.draft} / {ps.scheduled}</strong><div className="muted">{t("Đã dừng", "Stopped")}: {ps.stopped}</div></div>
+        <div className="card"><h2>Flash Sale / Voucher</h2><strong>{ps.flashSale} / {ps.voucher}</strong><div className="muted">{t("Trang hiện tại", "Current page")}: {ps.total}</div></div>
+      </div>;
+    })()}
+    <div className="card"><div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>{t("Chiến dịch", "Campaigns")}</h2><button type="button" className="btn btn-secondary" disabled={!rows.length} onClick={() => downloadCsv(
+      "promotions-report.csv",
+      ["Ten", "Trang thai", "Giam %", "Voucher", "Giam co dinh", "Gioi han key", "Muc tieu ton kho", "Bat dau UTC", "Ket thuc UTC"],
+      rows.map(r => [r.name, r.state, r.discountPercent, r.voucherCode ?? "", r.voucherAmount ?? "", r.quantityLimit ?? "", r.stockTarget ?? "", r.startsAtUtc, r.endsAtUtc]),
+    )}>{t("Xuất CSV", "Export CSV")}</button></div>
       {rows.map(row => <div className="row" key={row.id}><span>{row.name} · {status(row)} · {row.voucherAmount != null ? `${row.voucherAmount.toLocaleString()} ₫` : `${row.discountPercent}%`}{row.voucherCode ? ` · ${row.voucherCode}` : ""}{row.quantityLimit ? ` · ${row.quantityLimit} key` : ""} · {new Date(row.startsAtUtc).toLocaleString()} – {new Date(row.endsAtUtc).toLocaleString()}</span><button className="btn btn-secondary" disabled={busy || row.state !== "DRAFT"} onClick={() => { setEdit(row); setVoucherRequired(false); setName(row.name); setStart(localDate(row.startsAtUtc)); setEnd(localDate(row.endsAtUtc)); setDiscount(String(row.discountPercent)); setQuantityLimit(row.quantityLimit?.toString() ?? ""); setCustomerLimit(row.customerLimit?.toString() ?? ""); setVoucherCode(row.voucherCode ?? ""); setVoucherAmount(row.voucherAmount?.toString() ?? ""); setStockTarget(row.stockTarget?.toString() ?? ""); setRules(readRules(row.rulesJson)); }}>{t("Sửa", "Edit")}</button>{row.state === "DRAFT" && <button type="button" className="btn btn-secondary" disabled={busy || Date.parse(row.endsAtUtc) <= Date.now()} onClick={() => void transition(row, "schedule")}>{t("Lên lịch", "Schedule")}</button>}{row.state === "SCHEDULED" && Date.parse(row.endsAtUtc) > Date.now() && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void transition(row, "stop")}>{t("Dừng lịch", "Stop schedule")}</button>}<button className="btn btn-secondary" type="button" onClick={() => { setPreviewRows([]); setPreviewPage(1); setPreviewSearch(""); setPreviewId(row.id); }}>{t("Xem giá dự kiến", "Preview prices")}</button><button type="button" className="btn btn-secondary" onClick={() => void showHistory(row)}>{t("Lịch sử", "History")}</button><button type="button" className="btn btn-secondary" onClick={() => { setEdit(null); setVoucherRequired(Boolean(row.voucherCode)); setName(row.name + " - Copy"); setStart(localDate(row.startsAtUtc)); setEnd(localDate(row.endsAtUtc)); setDiscount(String(row.discountPercent)); setQuantityLimit(row.quantityLimit?.toString() ?? ""); setCustomerLimit(row.customerLimit?.toString() ?? ""); setVoucherCode(""); setVoucherAmount(row.voucherAmount?.toString() ?? ""); setStockTarget(row.stockTarget?.toString() ?? ""); setRules(readRules(row.rulesJson)); if (row.voucherCode) setError(t("Nhập mã mới cho bản sao voucher trước khi lưu.", "Enter a new voucher code before saving the copy.")); }}>{t("Sao chép bản nháp", "Copy draft")}</button></div>)}
       <div className="row"><button className="btn btn-secondary" disabled={page === 1} onClick={() => setPage(p => p - 1)}>{t("Trước", "Previous")}</button><span>{page}</span><button className="btn btn-secondary" disabled={rows.length < 20} onClick={() => setPage(p => p + 1)}>{t("Tiếp", "Next")}</button></div>
     </div>

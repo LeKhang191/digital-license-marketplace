@@ -1,4 +1,8 @@
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { getVariantAvailability } from "../api/licenses";
+import { getProduct } from "../api/products";
+import type { Product } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import { useCart } from "../cart/CartContext";
 import { vnd } from "../components/format";
@@ -8,11 +12,29 @@ export function CartPage() {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const { ready, authenticated, isCustomer } = useAuth();
-  const { items, totalCount, totalAmount, updateQuantity, removeItem, clearCart } = useCart();
+  const { items, totalCount, updateQuantity, removeItem, clearCart } = useCart();
+  const [live, setLive] = useState<Record<string, Product>>({});
+  const [stock, setStock] = useState<Record<string, number> | null>(null);
 
+  useEffect(() => {
+    if (items.length === 0) { setLive({}); setStock(null); return; }
+    let cancelled = false;
+    const ids = items.map(i => i.productId);
+    Promise.all(ids.map(id => getProduct(id).then(p => [id, p] as const).catch(() => null)))
+      .then(rows => { if (!cancelled) setLive(Object.fromEntries(rows.filter((r): r is readonly [string, Product] => r !== null))); });
+    getVariantAvailability(ids)
+      .then(counts => { if (!cancelled) setStock(counts); })
+      .catch(() => { if (!cancelled) setStock(null); });
+    return () => { cancelled = true; };
+  }, [items]);
+
+  const itemPrice = (id: string, fallback: number) => live[id]?.price ?? fallback;
+  const liveTotal = items.reduce((sum, i) => sum + itemPrice(i.productId, i.price) * i.quantity, 0);
+  const priceChanged = items.some(i => live[i.productId] && live[i.productId].price !== i.price);
+  const hasUnavailable = items.some(i => (live[i.productId] && !live[i.productId].isActive) || (stock !== null && (stock[i.productId] ?? 0) < i.quantity));
   const overLimit = totalCount > 20;
-  if (!ready) return <div className="container"><p role="status">Đang kiểm tra tài khoản...</p></div>;
-  if (authenticated && !isCustomer) return <div className="container"><div className="alert">Tài khoản nhân viên không thể sử dụng giỏ hàng.</div><Link to="/">Quay về cửa hàng</Link></div>;
+  if (!ready) return <div className="container"><p role="status">{t("Đang kiểm tra tài khoản...", "Checking account...")}</p></div>;
+  if (authenticated && !isCustomer) return <div className="container"><div className="alert">{t("Tài khoản nhân viên không thể sử dụng giỏ hàng.", "Staff accounts cannot use the cart.")}</div><Link to="/">{t("Quay về cửa hàng", "Back to store")}</Link></div>;
 
   return (
     <div className="container">
@@ -43,9 +65,23 @@ export function CartPage() {
                 )}
                 <div className="cart-info">
                   <Link to={`/products/${item.productId}`}>
-                    <strong>{item.name}</strong>
+                    <strong>{live[item.productId]?.name ?? item.name}</strong>
                   </Link>
-                  <div className="muted">{vnd(item.price)} / key</div>
+                  <div className="muted">
+                    {live[item.productId]?.promotion && live[item.productId].promotion!.basePrice > itemPrice(item.productId, item.price) && (
+                      <del style={{ marginRight: 6 }}>{vnd(live[item.productId].promotion!.basePrice)}</del>
+                    )}
+                    {vnd(itemPrice(item.productId, item.price))} / key
+                    {live[item.productId] && live[item.productId].price !== item.price && (
+                      <span className="muted"> ({t("đã cập nhật từ", "updated from")} {vnd(item.price)})</span>
+                    )}
+                  </div>
+                  {live[item.productId] && !live[item.productId].isActive && (
+                    <div className="alert" style={{ marginTop: 6 }}>{t("Sản phẩm hiện ngừng bán.", "Product is no longer available.")}</div>
+                  )}
+                  {stock !== null && (stock[item.productId] ?? 0) < item.quantity && (
+                    <div className="alert" style={{ marginTop: 6 }}>{t(`Chỉ còn ${stock[item.productId] ?? 0} key trong kho.`, `Only ${stock[item.productId] ?? 0} keys in stock.`)}</div>
+                  )}
                 </div>
                 <div className="quantity-stepper">
                   <button
@@ -76,13 +112,13 @@ export function CartPage() {
                   </button>
                 </div>
                 <div className="cart-subtotal">
-                  <strong>{vnd(item.price * item.quantity)}</strong>
+                  <strong>{vnd(itemPrice(item.productId, item.price) * item.quantity)}</strong>
                   <button
                     type="button"
                     className="btn btn-secondary"
                     onClick={() => removeItem(item.productId)}
                   >
-                    Xóa
+                    {t("Xóa", "Remove")}
                   </button>
                 </div>
               </div>
@@ -90,49 +126,55 @@ export function CartPage() {
           </div>
 
           <aside className="card checkout-summary">
-            <h2>Tóm tắt giỏ hàng</h2>
+            <h2>{t("Tóm tắt giỏ hàng", "Cart Summary")}</h2>
             <div className="receipt-lines">
               <div className="receipt-line">
-                <span className="muted">Tổng số lượng key</span>
+                <span className="muted">{t("Tổng số lượng key", "Total keys")}</span>
                 <strong>{totalCount}</strong>
               </div>
               <div className="receipt-line">
-                <span className="muted">Tạm tính</span>
-                <strong>{vnd(totalAmount)}</strong>
+                <span className="muted">{t("Tạm tính", "Subtotal")}</span>
+                <strong>{vnd(liveTotal)}</strong>
               </div>
             </div>
 
+            {priceChanged && (
+              <div className="alert" style={{ marginTop: 12 }}>
+                {t("Giá một số sản phẩm vừa thay đổi theo cửa hàng; thanh toán sẽ dùng giá mới nhất từ hệ thống.", "Some product prices changed; checkout uses the latest server prices.")}
+              </div>
+            )}
+
             {overLimit && (
               <div className="alert" style={{ marginTop: 12 }}>
-                Mỗi đơn hàng chỉ hỗ trợ tối đa 20 key. Vui lòng giảm bớt số lượng.
+                {t("Mỗi đơn hàng chỉ hỗ trợ tối đa 20 key. Vui lòng giảm bớt số lượng.", "Maximum 20 keys per order. Please reduce quantity.")}
               </div>
             )}
 
             {!ready ? (
-              <p className="muted" style={{ marginTop: 14 }}>Đang kiểm tra tài khoản...</p>
+              <p className="muted" style={{ marginTop: 14 }}>{t("Đang kiểm tra tài khoản...", "Checking account...")}</p>
             ) : !authenticated ? (
               <button
                 type="button"
                 className="btn"
                 style={{ width: "100%", marginTop: 16 }}
-                disabled={overLimit}
+                disabled={overLimit || hasUnavailable}
                 onClick={() => navigate("/checkout")}
               >
-                Đăng nhập để thanh toán
+                {t("Đăng nhập để thanh toán", "Sign in to Checkout")}
               </button>
             ) : !isCustomer ? (
               <p className="muted" style={{ marginTop: 14 }}>
-                Tài khoản nhân viên không thể thực hiện mua hàng.
+                {t("Tài khoản nhân viên không thể thực hiện mua hàng.", "Staff accounts cannot make purchases.")}
               </p>
             ) : (
               <button
                 type="button"
                 className="btn"
                 style={{ width: "100%", marginTop: 16 }}
-                disabled={overLimit}
+                disabled={overLimit || hasUnavailable}
                 onClick={() => navigate("/checkout")}
               >
-                Tiến hành thanh toán
+                {t("Tiến hành thanh toán", "Proceed to Checkout")}
               </button>
             )}
 
@@ -142,7 +184,7 @@ export function CartPage() {
               style={{ width: "100%", marginTop: 10 }}
               onClick={clearCart}
             >
-              Xóa toàn bộ giỏ hàng
+              {t("Xóa toàn bộ giỏ hàng", "Clear cart")}
             </button>
           </aside>
         </div>

@@ -12,3 +12,5 @@ node --experimental-strip-types tests/license-policy.test.cjs "$PWD/src/pages/li
 node --experimental-strip-types tests/region-policy.test.cjs "$PWD/src/pages/regionPolicy.ts"
 
 node --experimental-strip-types tests/preorder.test.cjs "$PWD/src/pages/preorder.ts"
+
+node --experimental-strip-types tests/business-metrics.test.cjs "$PWD/src/pages/businessMetrics.ts"

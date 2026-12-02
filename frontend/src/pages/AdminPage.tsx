@@ -1,4 +1,5 @@
 import { metadataCompleteness } from "./storefrontFilters";
+import { catalogSummary, downloadCsv } from "./businessMetrics";
 import { CatalogHistory } from "./CatalogHistory";
 import { PreorderManagement } from "./PreorderManagement";
 import { policyChoices } from "./licensePolicy";
@@ -292,8 +293,7 @@ export function AdminPage() {
     );
   }
 
-  const activeCount = products.filter((p) => p.isActive).length;
-  const inactiveCount = products.length - activeCount;
+  const catStats = catalogSummary(products);
   const term = search.trim().toLowerCase();
   const visibleProducts = products.filter(p =>
     !/^TEST(?:\s|$)/i.test(p.name) &&
@@ -309,17 +309,20 @@ export function AdminPage() {
       <div className="grid admin-summary">
         <div className="card">
           <h2>Tổng sản phẩm</h2>
-          <strong>{products.length}</strong>
+          <strong>{catStats.total}</strong>
+          <div className="muted">Mở bán: {catStats.published} · Ẩn: {catStats.draft}</div>
         </div>
 
         <div className="card">
-          <h2>Đang mở bán</h2>
-          <strong>{activeCount}</strong>
+          <h2>Lịch mở bán & Đặt trước</h2>
+          <strong>{catStats.scheduled} / {catStats.preorder}</strong>
+          <div className="muted">Hẹn lịch / Đang mở đặt trước</div>
         </div>
 
         <div className="card">
-          <h2>Đã ẩn</h2>
-          <strong>{inactiveCount}</strong>
+          <h2>Độ đầy đủ metadata TB</h2>
+          <strong>{catStats.avgCompleteness} / 8</strong>
+          <div className="muted">{Object.entries(catStats.byCategory).map(([k, v]) => `${k}: ${v}`).join(" · ") || "—"}</div>
         </div>
       </div>
 
@@ -327,6 +330,19 @@ export function AdminPage() {
         <h2>Quản lý sản phẩm</h2>
 
         <div className="spacer" />
+
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={!visibleProducts.length}
+          onClick={() => downloadCsv(
+            "catalog-report.csv",
+            ["Ten", "Danh muc", "Nen tang", "Khu vuc", "Phien ban", "Gia VND", "Trang thai", "Hoan thien"],
+            visibleProducts.map(p => [p.name, p.category, p.platform ?? "", p.region ?? "", p.edition ?? "", p.price, p.isActive ? "Published" : "Draft", `${metadataCompleteness(p)}/8`]),
+          )}
+        >
+          Xuất CSV
+        </button>
 
         <button
           className="btn"

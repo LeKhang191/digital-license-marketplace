@@ -5,13 +5,20 @@ import { isPreorderOpen } from "./preorder";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getVariantAvailability } from "../api/licenses";
-import { getProduct, listVariants } from "../api/products";
+import { getProduct, listProducts, listVariants } from "../api/products";
 import type { Product } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import { useCart } from "../cart/CartContext";
-import { ProductArtwork } from "../components/ProductCard";
+import { ProductArtwork, ProductCard } from "../components/ProductCard";
 import { vnd } from "../components/format";
 import { useLanguage } from "../i18n/LanguageContext";
+import { discountPercent, relatedProducts } from "./storefrontFilters";
+
+const WISHLIST_KEY = "dlm_wishlist_v1";
+function readWishlist(): string[] {
+  try { const raw = JSON.parse(localStorage.getItem(WISHLIST_KEY) || "[]"); return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : []; }
+  catch { return []; }
+}
 
 export function ProductPage() {
   const { id } = useParams();
@@ -27,12 +34,15 @@ export function ProductPage() {
 
   const [product, setProduct] = useState<Product | null>(null);
   const [variants, setVariants] = useState<Product[]>([]);
+  const [related, setRelated] = useState<Product[]>([]);
   const [stock, setStock] = useState<Record<string, number>>({});
   const [stockError, setStockError] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [preorderQuantity,setPreorderQuantity] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [addedNotice, setAddedNotice] = useState(false);
+  const [activeShot, setActiveShot] = useState(0);
+  const [wishlist, setWishlist] = useState<string[]>(readWishlist);
 
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -49,11 +59,13 @@ export function ProductPage() {
 
     setProduct(null);
     setVariants([]);
+    setRelated([]);
     setStock({});
     setStockError(false);
     setError(null);
     setQuantity(1);
     setPreorderQuantity(1);
+    setActiveShot(0);
 
     if (!id) return;
 
@@ -64,6 +76,9 @@ export function ProductPage() {
         const items = await listVariants(data.id).catch(() => [data]);
         if (cancelled) return;
         setVariants(items);
+        listProducts({ page: 1 }).then(res => {
+          if (!cancelled) setRelated(relatedProducts(data, res.items, 4));
+        }).catch(() => {});
         try {
           const counts = await getVariantAvailability([data.id, ...items.map(v => v.id)]);
           if (!cancelled) setStock(counts);
@@ -108,6 +123,13 @@ export function ProductPage() {
   const available = product ? stock[product.id] : undefined;
   const maxQuantity = Math.max(1, Math.min(10, available ?? 1));
   const total = product ? product.price * quantity : 0;
+  const inWishlist = product ? wishlist.includes(product.id) : false;
+  function toggleWishlist() {
+    if (!product) return;
+    const next = inWishlist ? wishlist.filter(x => x !== product.id) : [...wishlist, product.id];
+    setWishlist(next);
+    try { localStorage.setItem(WISHLIST_KEY, JSON.stringify(next)); } catch {}
+  }
 
   return (
     <div className="container">
@@ -139,7 +161,18 @@ export function ProductPage() {
               {[v.gameDetails?.system, v.platform, v.region, v.edition, vnd(v.price)].filter(Boolean).join(" · ")}
               {planOpen(v) ? ` · ${t("Đặt trước", "Preorder")}` : stock[v.id] === 0 ? ` · ${t("Hết hàng", "Sold out")}` : ""}
             </button>)}</div></fieldset>}
-          {variants.filter(v => v.gameDetails?.editionContents).length > 1 && <details><summary>{t('So sánh nội dung phiên bản','Compare edition contents')}</summary>{variants.filter(v => v.gameDetails?.editionContents).map(v => <div key={v.id}><strong>{[v.gameDetails?.system,v.platform,v.edition].filter(Boolean).join(' · ') || v.name}</strong><p style={{whiteSpace:'pre-wrap'}}>{v.gameDetails?.editionContents}</p></div>)}</details>}
+          {variants.length > 1 && <details className="edition-compare"><summary>{t('So sánh các phiên bản','Compare editions')}</summary>
+            <div className="table-scroll"><table className="compare-table"><thead><tr><th>{t('Phiên bản','Edition')}</th><th>{t('Hệ máy / Nền tảng','System / Platform')}</th><th>{t('Khu vực','Region')}</th><th>{t('Giá','Price')}</th><th>{t('Tình trạng','Status')}</th><th>{t('Nội dung','Contents')}</th></tr></thead><tbody>
+              {variants.map(v => <tr key={v.id} className={v.id === product.id ? "compare-current" : ""}>
+                <td><strong>{v.edition || v.name}</strong></td>
+                <td>{[v.gameDetails?.system, v.platform].filter(Boolean).join(" · ") || "—"}</td>
+                <td>{v.region || "—"}</td>
+                <td>{vnd(v.price)}{discountPercent(v) > 0 ? ` (-${discountPercent(v)}%)` : ""}</td>
+                <td>{planOpen(v) ? t("Đặt trước", "Preorder") : stock[v.id] === undefined ? "—" : stock[v.id] > 0 ? t("Còn hàng", "In stock") : t("Hết hàng", "Sold out")}</td>
+                <td style={{whiteSpace:"pre-wrap"}}>{v.gameDetails?.editionContents || "—"}</td>
+              </tr>)}
+            </tbody></table></div>
+          </details>}
           <p role="status">{stockError ? t("Không thể kiểm tra tồn kho", "Stock check unavailable") : available === undefined ? t("Đang kiểm tra tồn kho...", "Checking stock...") : available > 0 ? t("Còn hàng", "In stock") : t("Hết hàng", "Sold out")}</p>
           <LicensePolicySummary policy={product.licensePolicy}/>
           {product.storeUrl && <p><a href={product.storeUrl} target="_blank" rel="noopener noreferrer">{t("Xem game chính thức", "Official game page")}</a></p>}
@@ -150,11 +183,17 @@ export function ProductPage() {
           {product.gameDetails?.trailerUrl && <p><a href={product.gameDetails.trailerUrl} target="_blank" rel="noopener noreferrer">{t("Xem trailer", "Watch trailer")}</a></p>}
           {product.gameDetails?.baseGameId && <p><button type="button" className="btn btn-secondary" onClick={() => navigate(`/products/${product.gameDetails!.baseGameId}`)}>{t('Xem game gốc (nếu còn bán)','View base game (if available)')}</button></p>}
 
-          {product.warrantyDays != null && <p>{product.warrantyDays > 0 ? `Bảo hành ${product.warrantyDays} ngày` : "Không có bảo hành theo thời hạn"}</p>}
+          {product.warrantyDays != null && <p>{product.warrantyDays > 0 ? t(`Bảo hành ${product.warrantyDays} ngày`, `${product.warrantyDays}-day warranty`) : t("Không có bảo hành theo thời hạn", "No fixed-term warranty")}</p>}
           <p className="price" style={{ fontSize: 24 }}>
-            {product.promotion && <del className="muted" style={{ marginRight: 8 }}>{vnd(product.promotion.basePrice)}</del>}
+            {product.promotion && discountPercent(product) > 0 && <><del className="muted" style={{ marginRight: 8 }}>{vnd(product.promotion.basePrice)}</del><span className="badge-promo" style={{ marginRight: 8 }}>-{discountPercent(product)}%</span></>}
             {vnd(product.price)}
           </p>
+          <div className="row" style={{ marginBottom: 12, alignItems: "center" }}>
+            <button type="button" className="btn btn-secondary" aria-pressed={inWishlist} onClick={toggleWishlist}>
+              {inWishlist ? t("★ Đã lưu yêu thích", "★ Saved to wishlist") : t("☆ Lưu yêu thích", "☆ Save to wishlist")}
+            </button>
+            {inWishlist && <span className="muted" style={{ fontSize: 12 }}>{t("Lưu trên trình duyệt này (chưa đồng bộ tài khoản)", "Saved on this browser (local only)")}</span>}
+          </div>
 
           {!ready ? (
             <p className="muted">
@@ -247,8 +286,15 @@ export function ProductPage() {
         {!product.gameDetails?.releaseDate && product.steam.releaseDate && <p>Ngày phát hành: {product.steam.releaseDate}</p>}
 
         {!product.gameDetails?.trailerUrl && product.steam.trailerUrl && <video controls preload="none" src={product.steam.trailerUrl} />}
-        {!!product.steam.screenshots.length && <><h2>Hình ảnh trong game</h2><div className="steam-gallery">{product.steam.screenshots.map((url,i)=><a key={i} href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt={`Screenshot ${i+1}`} loading="lazy"/></a>)}</div></>}
+        {!!product.steam.screenshots.length && <><h2>{t("Hình ảnh trong game", "Screenshots")}</h2>
+          <div className="gallery-preview"><a href={product.steam.screenshots[activeShot] ?? product.steam.screenshots[0]} target="_blank" rel="noopener noreferrer"><img src={product.steam.screenshots[activeShot] ?? product.steam.screenshots[0]} alt={`Screenshot ${activeShot + 1}`} loading="lazy"/></a></div>
+          <div className="steam-gallery">{product.steam.screenshots.map((url,i)=><button key={i} type="button" className={`gallery-thumb${i === activeShot ? " active" : ""}`} onClick={() => setActiveShot(i)} aria-label={`Screenshot ${i+1}`}><img src={url} alt="" loading="lazy"/></button>)}</div>
+        </>}
         {(product.steam.minimumRequirements || product.steam.recommendedRequirements) && <><h2>Cấu hình PC</h2><div className="steam-requirements">{product.steam.minimumRequirements && <div><h3>Tối thiểu</h3><p>{product.steam.minimumRequirements}</p></div>}{product.steam.recommendedRequirements && <div><h3>Khuyến nghị</h3><p>{product.steam.recommendedRequirements}</p></div>}</div></>}
+      </section>}
+      {related.length > 0 && <section className="featured-section" style={{ marginTop: 24 }}>
+        <h2 className="section-heading">{t("Game liên quan", "Related Games")}</h2>
+        <div className="featured-rail">{related.map(p => <ProductCard key={p.id} product={p} featured />)}</div>
       </section>}
 
         </>

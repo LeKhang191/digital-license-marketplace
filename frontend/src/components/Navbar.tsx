@@ -143,12 +143,14 @@ export function Navbar() {
   ];
 
   const tab = location.pathname === "/" ? params.get("category") ?? "" : null;
+  const activeSystem = location.pathname === "/" ? params.get("system") ?? "" : "";
 
   const storeTabs = [
     { value: "", label: t("Trang chủ", "Home"), icon: <HomeIcon /> },
     { value: "Game", label: t("Game", "Games"), icon: <ControllerIcon /> },
 
   ];
+  const systemLinks = ["PC", "PlayStation", "Xbox", "Nintendo"];
 
   function submitSearch() {
     const q = new URLSearchParams();
@@ -185,12 +187,22 @@ export function Navbar() {
               {storeTabs.map((item) => (
                 <Link
                   key={item.value}
-                  className={`nav-tab-link${tab === item.value ? " active" : ""}`}
-                  aria-current={tab === item.value ? "page" : undefined}
+                  className={`nav-tab-link${tab === item.value && !activeSystem ? " active" : ""}`}
+                  aria-current={tab === item.value && !activeSystem ? "page" : undefined}
                   to={item.value ? `/?category=${item.value}` : "/"}
                 >
                   {item.icon}
                   <span>{item.label}</span>
+                </Link>
+              ))}
+              {systemLinks.map((sys) => (
+                <Link
+                  key={sys}
+                  className={`nav-tab-link${activeSystem === sys ? " active" : ""}`}
+                  aria-current={activeSystem === sys ? "page" : undefined}
+                  to={`/?system=${encodeURIComponent(sys)}`}
+                >
+                  <span>{sys}</span>
                 </Link>
               ))}
               <Link to="/policies" className={location.pathname === "/policies" ? "active" : ""}>{t("Điều khoản & Dịch vụ", "Terms & Services")}</Link>

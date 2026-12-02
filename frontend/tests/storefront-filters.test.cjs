@@ -1,7 +1,7 @@
 // Run from frontend after npm ci:
 // npx --no-install tsc src/pages/storefrontFilters.ts --outDir /tmp/dlm-storefront-tests --module commonjs --target es2022 --skipLibCheck && node tests/storefront-filters.test.cjs /tmp/dlm-storefront-tests/pages/storefrontFilters.js
 const assert = require('node:assert/strict');
-const { filterProducts, pageNumbers, readPrice, PAGE_SIZE, gameGenres, metadataCompleteness } = require(process.argv[2]);
+const { filterProducts, pageNumbers, readPrice, PAGE_SIZE, gameGenres, metadataCompleteness, discountPercent, storefrontSections, relatedProducts } = require(process.argv[2]);
 const products = Array.from({length: 59}, (_, i) => ({
   id: String(i), name: `Game ${String(i).padStart(2, '0')}`, description: 'Demo',
   category: i === 0 ? 'Software' : 'Game', price: (59-i)*1000,
@@ -37,4 +37,21 @@ assert.equal(filterProducts([metadata],{search:'',category:'',genre:'RPG',sort:'
 assert.equal(filterProducts([metadata],{search:'',category:'',genre:'Action',sort:'default'}).length,0);
 assert.equal(metadataCompleteness(metadata),8);
 assert.equal(metadataCompleteness(products[1]),1);
-console.log('PASS: 26 storefront filter, metadata and pagination assertions');
+
+const promoLow = {...products[1], id:'p1', platform:'Steam', region:'Global', edition:'Standard', price:80000, promotion:{basePrice:100000,finalPrice:80000}, gameDetails:{system:'PC',productType:'DLC',genres:'Action'}};
+const promoHigh = {...products[2], id:'p2', platform:'PlayStation Store', region:'VN', edition:'Deluxe', price:50000, promotion:{basePrice:100000,finalPrice:50000,quantityLimit:5}, gameDetails:{system:'PlayStation',productType:'Base Game',genres:'Action'}};
+assert.equal(discountPercent(promoLow),20);
+assert.equal(discountPercent(promoHigh),50);
+assert.equal(discountPercent(products[1]),0);
+assert.deepEqual(filterProducts([promoLow,promoHigh],{search:'',category:'',genre:'',sort:'discount',stockMap:{p1:3,p2:0}}).map(p=>p.id),['p1','p2']);
+assert.deepEqual(filterProducts([promoLow,promoHigh],{search:'',category:'',genre:'',sort:'discount',stockMap:{p1:3,p2:2}}).map(p=>p.id),['p2','p1']);
+assert.equal(filterProducts([promoLow,promoHigh],{search:'',category:'',genre:'',sort:'default',system:'PC',platform:'Steam',edition:'Standard',region:'Global',type:'DLC'}).length,1);
+assert.equal(filterProducts([promoLow,promoHigh],{search:'',category:'',genre:'',sort:'default',inStockOnly:true,stockMap:{p1:3,p2:0}}).length,1);
+const secs = storefrontSections([promoLow,promoHigh],{p1:3,p2:2});
+assert.equal(secs.flashSale.length,1);
+assert.equal(secs.deals.length,2);
+assert.equal(secs.dlc.length,1);
+assert.equal(secs.preorders.length,0);
+assert.equal(relatedProducts(promoLow,[promoLow,promoHigh]).map(p=>p.id)[0],'p2');
+
+console.log('PASS: 38 storefront filter, metadata and pagination assertions');

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -17,6 +18,10 @@ public static class DlmMetrics
     private static long count, active, sent, failedAttempts;
     private static double sum;
     private static readonly long Started = Stopwatch.GetTimestamp();
+    private static readonly ConcurrentDictionary<string, long> BusinessEvents = new(StringComparer.Ordinal);
+
+    // Fixed low-cardinality event names only; never pass IDs, emails, or keys.
+    public static void BusinessEvent(string name) => BusinessEvents.AddOrUpdate(name, 1, (_, n) => n + 1);
 
     public static void NotificationAttempt(bool success)
     {
@@ -106,6 +111,12 @@ public static class DlmMetrics
             Type("dlm_notification_attempts_total", "counter", "Committed notification send attempts by outcome.");
             Line("dlm_notification_attempts_total{outcome=\"sent\"}", Interlocked.Read(ref sent));
             Line("dlm_notification_attempts_total{outcome=\"failed\"}", Interlocked.Read(ref failedAttempts));
+        }
+        if (!BusinessEvents.IsEmpty)
+        {
+            Type("dlm_business_events_total", "counter", "Committed domain business events.");
+            foreach (var kv in BusinessEvents.OrderBy(k => k.Key, StringComparer.Ordinal))
+                Line($"dlm_business_events_total{{event=\"{kv.Key}\"}}", kv.Value);
         }
         return sb.ToString();
     }

@@ -1,29 +1,29 @@
-import { PurchaseHistoryPage } from "./pages/PurchaseHistoryPage";
-
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 
 import { CartProvider } from "./cart/CartContext";
 import { Navbar } from "./components/Navbar";
 
-
 import { RoleGuard } from "./auth/RoleGuard";
 import { Roles } from "./auth/roles";
 
-import { PoliciesPage, PolicyFooter } from "./pages/PoliciesPage";
-import { PromotionsPage } from "./pages/PromotionsPage";
+import { PolicyFooter } from "./pages/PoliciesPage";
 import { HomePage } from "./pages/HomePage";
-import { ProductPage } from "./pages/ProductPage";
-import { CartPage } from "./pages/CartPage";
-import { CheckoutPage } from "./pages/CheckoutPage";
-import { AccountPage } from "./pages/AccountPage";
-
-import { PaymentResultPage } from "./pages/PaymentResultPage";
-import { AdminPage } from "./pages/AdminPage";
-import { LicensePage } from "./pages/LicensePage";
-import { TransactionsPage } from "./pages/TransactionsPage";
-import { SupportPage } from "./pages/SupportPage";
 import { ForbiddenPage } from "./pages/ForbiddenPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+
+const PoliciesPage = lazy(() => import("./pages/PoliciesPage").then(m => ({ default: m.PoliciesPage })));
+const PromotionsPage = lazy(() => import("./pages/PromotionsPage").then(m => ({ default: m.PromotionsPage })));
+const ProductPage = lazy(() => import("./pages/ProductPage").then(m => ({ default: m.ProductPage })));
+const CartPage = lazy(() => import("./pages/CartPage").then(m => ({ default: m.CartPage })));
+const CheckoutPage = lazy(() => import("./pages/CheckoutPage").then(m => ({ default: m.CheckoutPage })));
+const AccountPage = lazy(() => import("./pages/AccountPage").then(m => ({ default: m.AccountPage })));
+const PurchaseHistoryPage = lazy(() => import("./pages/PurchaseHistoryPage").then(m => ({ default: m.PurchaseHistoryPage })));
+const PaymentResultPage = lazy(() => import("./pages/PaymentResultPage").then(m => ({ default: m.PaymentResultPage })));
+const AdminPage = lazy(() => import("./pages/AdminPage").then(m => ({ default: m.AdminPage })));
+const LicensePage = lazy(() => import("./pages/LicensePage").then(m => ({ default: m.LicensePage })));
+const TransactionsPage = lazy(() => import("./pages/TransactionsPage").then(m => ({ default: m.TransactionsPage })));
+const SupportPage = lazy(() => import("./pages/SupportPage").then(m => ({ default: m.SupportPage })));
 
 export default function App() {
   return (
@@ -31,7 +31,7 @@ export default function App() {
       <div className="app-shell">
       <Navbar />
       <div className="app-content">
-
+      <Suspense fallback={<div className="container"><p className="muted" role="status">Đang tải...</p></div>}>
       <Routes>
         {/* Public routes */}
         <Route path="/policies" element={<PoliciesPage />} />
@@ -155,6 +155,7 @@ export default function App() {
           element={<NotFoundPage />}
         />
       </Routes>
+      </Suspense>
       </div>
       <PolicyFooter />
       </div>

@@ -40,6 +40,7 @@ public sealed class AllocationOutboxWorker(
                 SELECT *
                 FROM allocation_results
                 WHERE "PublishedAtUtc" IS NULL
+                  AND "Status" IN ('ASSIGNED', 'OUT_OF_STOCK')
                   AND "NextRetryAtUtc" <= {now}
                 ORDER BY "ProcessedAtUtc", "OrderId"
                 LIMIT 1

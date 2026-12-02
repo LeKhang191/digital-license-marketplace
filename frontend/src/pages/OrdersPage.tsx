@@ -1,7 +1,8 @@
+import { countryName } from "./regionPolicy";
 
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { listOrders, payOrder } from "../api/orders";
+import { cancelPaidPreorder, cancelReservation, getOrder, listOrders, payOrder } from "../api/orders";
 import { listProducts } from "../api/products";
 import type { Order, Product } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
@@ -87,6 +88,23 @@ export function OrdersPage() {
     }
     payingRef.current = false;
     setPayingId(null);
+  }
+
+  async function cancelPreorder(id: string, paid = false) {
+    if (!ready || !authenticated || !isCustomer || payingRef.current) return;
+    if (!window.confirm(paid ? t("Hủy đơn đặt trước và hoàn tiền về ví?", "Cancel preorder and refund to wallet?") : t("Hủy giữ chỗ đơn đặt trước này?", "Cancel this preorder reservation?"))) return;
+    payingRef.current = true;
+    setPayingId(id);
+    setError(null);
+    try {
+      const updated = paid ? (await cancelPaidPreorder(id), await getOrder(id)) : await cancelReservation(id);
+      setOrders(current => current?.map(order => order.id === id ? updated : order) ?? null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("Không thể hủy giữ chỗ.", "Unable to cancel reservation."));
+    } finally {
+      payingRef.current = false;
+      setPayingId(null);
+    }
   }
 
   if (!ready) {
@@ -179,7 +197,13 @@ export function OrdersPage() {
                 .toLocaleString("vi-VN")}
             </div>
 
-            {o.status === "PENDING" && (
+            {o.items[0]?.activationCountry && <p className="muted">{t("Quốc gia kích hoạt", "Activation country")}: {countryName(o.items[0].activationCountry, t("vi", "en"))}</p>}
+
+            {o.preorderDeliveryAtUtc && <p className="muted">{t("Ngày giao dự kiến", "Expected delivery")}: {new Date(o.preorderDeliveryAtUtc).toLocaleString()}</p>}
+            {o.status === "PREORDER_RESERVED" && o.reservationExpiresAtUtc && <p className="muted">{t("Chưa thanh toán. Hết hạn giữ chỗ", "Unpaid. Reservation expires")}: {new Date(o.reservationExpiresAtUtc).toLocaleString()}</p>}
+            {o.status === "PREORDER_PAYING" && <p className="muted">{t("Đang xác minh thanh toán. Nếu đã trừ tiền, không cần tạo đơn mới.", "Confirming payment. If debited, do not create a new order.")}</p>}
+            {o.status === "PREORDER_PAID" && <p className="muted">{t("Đã thanh toán. Key sẽ được giao khi đến hạn; bảo hành bắt đầu khi giao key.", "Paid. Delivery is scheduled; warranty starts on delivery.")}</p>}
+            {(o.status === "PENDING" || ((o.status === "PREORDER_RESERVED" || o.status === "PREORDER_PAYING") && o.preorderPaymentEnabled)) && (
               <button
                 className="btn"
                 style={{ marginTop: 12 }}
@@ -188,7 +212,19 @@ export function OrdersPage() {
               >
                 {payingId === o.id
                   ? "Đang xử lý thanh toán..."
-                  : "Thanh toán lại"}
+                  : o.status === "PREORDER_RESERVED" ? t("Thanh toán đặt trước", "Pay preorder") : "Thanh toán lại"}
+              </button>
+            )}
+
+            {o.status === "PREORDER_PAID" && (
+              <button type="button" className="btn btn-secondary" disabled={payingId !== null} onClick={() => cancelPreorder(o.id, true)}>
+                {t("Hủy đặt trước và hoàn tiền", "Cancel preorder and refund")}
+              </button>
+            )}
+            {o.status === "PREORDER_RESERVED" && (
+              <button type="button" className="btn btn-secondary" style={{ marginTop: 12 }}
+                disabled={payingId !== null} onClick={() => cancelPreorder(o.id)}>
+                {t("Hủy giữ chỗ", "Cancel reservation")}
               </button>
             )}
 
@@ -210,11 +246,10 @@ export function OrdersPage() {
               </div>
             )}
 
-            {o.status === "PAID" && (
+            {(o.status === "PAID" || o.status === "PREORDER_PAID") && (
               <div style={{ marginTop: 12 }}>
                 <p className="muted">
-                  Đã thanh toán. Đơn hàng đang được xử lý.
-                  Vui lòng không thanh toán lại.
+                  {o.status === "PREORDER_PAID" ? t("Đang chờ đến ngày giao key. Không cần thanh toán lại.", "Awaiting delivery. Do not pay again.") : t("Đã thanh toán. Đơn hàng đang được xử lý. Vui lòng không thanh toán lại.", "Paid. Your order is being processed. Do not pay again.")}
                 </p>
                 <div className="supplier-actions" style={{ marginTop: 8 }}>
                   <button
@@ -224,12 +259,12 @@ export function OrdersPage() {
                   >
                     {t("Xem chi tiết thanh toán", "View payment details")}
                   </button>
-                  <Link
+                  {o.status === "PAID" && <Link
                     className="btn btn-secondary"
                     to={`/support?category=KEY_NOT_RECEIVED&orderId=${encodeURIComponent(o.id)}`}
                   >
                     Gửi phiếu hỗ trợ
-                  </Link>
+                  </Link>}
                 </div>
               </div>
             )}

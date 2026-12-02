@@ -67,6 +67,10 @@ ensure_role \
     transaction_auditor \
     "Transaction and refund auditor"
 
+ensure_role \
+    promotion_manager \
+    "Promotion campaign manager"
+
 echo "[3/4] Configuring default customer role..."
 
 DEFAULT_ROLE="default-roles-${REALM}"

@@ -16,6 +16,7 @@ interface AuthState {
   isCatalogManager: boolean;
   isLicenseCoordinator: boolean;
   isTransactionAuditor: boolean;
+  isPromotionManager: boolean;
   isStaff: boolean;
 
   hasRole: (role: BusinessRole) => boolean;
@@ -95,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     isTransactionAuditor: hasRole(Roles.TRANSACTION_AUDITOR),
 
+    isPromotionManager: hasRole(Roles.PROMOTION_MANAGER),
     isStaff,
     hasRole,
 

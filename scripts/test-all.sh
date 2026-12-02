@@ -20,8 +20,13 @@ run() {
     if ((rc == 0)); then ((pass+=1)); else ((fail+=1)); fi
 }
 for log in auth.txt license.txt commerce.txt frontend.txt pricing.txt; do : > "$log"; done
-for s in test-catalog-permissions.sh test-license-permissions.sh test-order-permissions.sh test-sku.py; do run auth.txt "$s"; done
-for s in test-inventory-management.py test-license-allocation.py test-license-replacement.py test-customer-ownership.py test-inventory-movements.py test-warranty.py; do run license.txt "$s"; done
+for s in test-catalog-permissions.sh test-license-permissions.sh test-order-permissions.sh test-sku.py test-advanced-catalog.py test-region.py; do run auth.txt "$s"; done
+for s in test-inventory-management.py test-license-allocation.py test-license-replacement.py test-customer-ownership.py test-inventory-movements.py test-warranty.py test-license-serial.py; do run license.txt "$s"; done
+if [[ "$(docker compose exec -T license-vault printenv Activation__EnableMock 2>/dev/null)" == true ]]; then
+    run license.txt test-activation.py
+else
+    echo "SKIP: Activation lifecycle test requires explicit local mock mode" | tee -a license.txt; ((skip+=1))
+fi
 for s in test-wallet-core.py test-wallet-payment.py test-cart-checkout.py test-refund-integration.py test-customer-support.py test-jira-integration.py; do run commerce.txt "$s"; done
 if [[ "$(docker compose exec -T catalog printenv CheapShark__Mode 2>/dev/null)" == Mock ]]; then
     run pricing.txt test-cheapshark.py

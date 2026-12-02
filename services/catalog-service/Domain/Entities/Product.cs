@@ -27,6 +27,13 @@ public sealed class Product
     public decimal PricingAdjustment { get; set; }
     public decimal MinimumPrice { get; set; }
 
+    public Guid? BaseGameId { get; set; }
+    public string? RegionPolicyJson { get; set; }
+    public string? PreorderPlanJson { get; set; }
+    public DateTime? PublishAtUtc { get; set; }
+    public string? GameDetailsJson { get; set; }
+    public string? StoreUrl { get; set; }
+    public string? LicensePolicyJson { get; set; }
     public int? WarrantyDays { get; set; }
     public decimal Price { get; set; }
     public bool IsActive { get; set; } = true;

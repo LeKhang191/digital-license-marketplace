@@ -18,7 +18,7 @@ public interface IProductService
 
     Task<ProductResponse?> GetAsync(
         Guid id,
-        CancellationToken ct
+        CancellationToken ct, string? voucherCode = null
     );
 
     Task<(ProductResponse? product, bool conflict)> CreateAsync(

@@ -64,7 +64,7 @@ public sealed class OrderPaidConsumer(
                 {
                     try
                     {
-                        if (args.RoutingKey != EventRoutes.OrderPaid)
+                        if (args.RoutingKey is not (EventRoutes.OrderPaid or EventRoutes.PreorderStockRequested))
                         {
                             throw new InvalidDataException(
                                 "Unexpected routing key.");
@@ -87,7 +87,7 @@ public sealed class OrderPaidConsumer(
 
                         await allocation.ProcessAsync(
                             message,
-                            stoppingToken);
+                            stoppingToken, args.RoutingKey == EventRoutes.PreorderStockRequested);
                     }
                     catch (OperationCanceledException)
                         when (stoppingToken.IsCancellationRequested)

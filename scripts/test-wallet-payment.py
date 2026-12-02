@@ -323,16 +323,13 @@ def main():
     # existing balance. Order must exceed available funds.
     second_balance = balance(other)
 
-    quantity = int(second_balance // PRICE) + 1
-
-    if quantity > 10:
-        raise RuntimeError(
-            "test-user2 needs balance below 1,000,000 VND"
-        )
-
-    c = create_order(
-        product, other, quantity
-    )
+    # Use a dedicated product priced above the current demo balance.
+    # Keep the quantity within the API limit on repeated suite runs.
+    target = (int(second_balance // PRICE) + 1) * PRICE
+    if target > Decimal("9999999999.99"):
+        raise RuntimeError("Demo balance exceeds supported test product price")
+    insufficient_product = t.create_product("wallet-insufficient", 1, price=int(target))
+    c = create_order(insufficient_product, other)
 
     code, body = pay(c, other)
 
@@ -355,20 +352,10 @@ def main():
 
     # Make second customer's balance an exact multiple
     # of product price, without removing existing funds.
-    target = (
-        int(second_balance // PRICE) + 1
-    ) * PRICE
+    seed_wallet(other_id, target - second_balance)
 
-    seed_wallet(
-        other_id,
-        target - second_balance
-    )
-
-    quantity = int(target / PRICE)
-
-    race_product = t.create_product(
-        "wallet-race", quantity * 2
-    )
+    quantity = 1
+    race_product = t.create_product("wallet-race", 2, price=int(target))
 
     x = create_order(
         race_product, other, quantity

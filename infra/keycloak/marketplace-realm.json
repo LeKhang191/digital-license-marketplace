@@ -26,6 +26,10 @@
         "description": "Kiểm toán giao dịch và hoàn tiền"
       },
       {
+        "name": "promotion_manager",
+        "description": "Quản lý khuyến mãi"
+      },
+      {
         "name": "admin",
         "description": "Legacy role - temporary compatibility"
       }

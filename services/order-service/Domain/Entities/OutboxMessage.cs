@@ -15,6 +15,8 @@ public sealed class OutboxMessage
 
     public DateTime? PublishedAtUtc { get; set; }
 
+    public DateTime? CanceledAtUtc { get; set; }
+
     public int RetryCount { get; set; }
 
     public DateTime NextRetryAtUtc { get; set; } = DateTime.UtcNow;

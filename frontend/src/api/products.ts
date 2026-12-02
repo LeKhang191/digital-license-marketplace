@@ -42,8 +42,8 @@ export function listManagedProducts(params: {
 
 export const listVariants = (id: string) => api<Product[]>(`/catalog/products/${id}/variants`);
 
-export const getProduct = (id: string) =>
-  api<Product>(`/catalog/products/${id}`);
+export const getProduct = (id: string, voucherCode?: string) =>
+  api<Product>(`/catalog/products/${id}`, voucherCode ? { headers: { "X-Promotion-Voucher": voucherCode }, cache: "no-store" } : {});
 
 export function createProduct(data: ProductUpsertRequest) {
   return api<Product>("/catalog/products", {
@@ -73,3 +73,21 @@ export function deleteProduct(id: string) {
 
 export const previewSteam = (app: string) => api<import("./types").SteamMetadata>(`/catalog/steam-import/preview?${new URLSearchParams({app})}`, { auth: true });
 export const importSteam = (app: string, price: number) => api<Product>("/catalog/steam-import", { method: "POST", auth: true, body: JSON.stringify({app, price}) });
+
+export function bulkEditProducts(productIds: string[], category?: string, isActive?: boolean) {
+  return api<{updated: number}>("/catalog/products/bulk", {method: "PUT", auth: true, body: JSON.stringify({productIds, category, isActive})});
+}
+
+export interface CatalogHistoryEntry {
+  id: string;
+  action: "INSERT" | "UPDATE" | "DELETE";
+  actorName?: string | null;
+  beforeJson?: string | null;
+  afterJson?: string | null;
+  createdAtUtc: string;
+}
+export const getCatalogHistory = (id: string, page: number) => api<CatalogHistoryEntry[]>(`/catalog/products/${id}/catalog-history?page=${page}`, {auth:true});
+
+// Staff-only inventory preparation; never used by the public storefront.
+export const listEarlyInventoryProducts = (page: number) =>
+  api<PagedProducts>(`/catalog/products/early-inventory?page=${page}&pageSize=50`, { auth: true });

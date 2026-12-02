@@ -10,7 +10,8 @@ public sealed record WalletPaymentResponse(
     Guid PaymentId,
     Guid OrderId,
     string PaymentRef,
-    string Status);
+    string Status,
+    DateTime? PaidAtUtc = null);
 
 public sealed class WalletPaymentService(
     PaymentDbContext db)
@@ -21,6 +22,17 @@ public sealed class WalletPaymentService(
         PaymentSessionRequest request,
         CancellationToken ct)
     {
+        // For an expired preorder, serialize the absence check with debit.
+        // A later debit with the same deadline cannot succeed.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (request.PaymentDeadlineUtc is { } deadline)
+        {
+            var key = $"payment:{request.OrderId:N}";
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+            if (deadline.Kind != DateTimeKind.Utc || DateTime.UtcNow < deadline)
+                return (null, "PAYMENT_NOT_PAYABLE");
+        }
         var payment = await db.Payments
             .AsNoTracking()
             .SingleOrDefaultAsync(
@@ -44,7 +56,7 @@ public sealed class WalletPaymentService(
             payment.Id,
             payment.OrderId,
             payment.PaymentRef,
-            payment.Status), null);
+            payment.Status, payment.PaidAtUtc), null);
     }
 
     public async Task<(
@@ -109,13 +121,19 @@ public sealed class WalletPaymentService(
                     payment.Id,
                     payment.OrderId,
                     payment.PaymentRef,
-                    payment.Status), null);
+                    payment.Status, payment.PaidAtUtc), null);
             }
 
             return (null, "PAYMENT_NOT_PAYABLE");
         }
 
         var expires = request.OrderCreatedAtUtc.AddMinutes(15);
+        if (request.PaymentDeadlineUtc is { } deadline)
+        {
+            if (deadline.Kind != DateTimeKind.Utc || deadline <= request.OrderCreatedAtUtc)
+                return (null, "INVALID_PAYMENT_REQUEST");
+            if (deadline < expires) expires = deadline;
+        }
 
         if (DateTime.UtcNow >= expires)
             return (null, "PAYMENT_EXPIRED");
@@ -197,6 +215,6 @@ public sealed class WalletPaymentService(
             payment.Id,
             payment.OrderId,
             payment.PaymentRef,
-            payment.Status), null);
+            payment.Status, payment.PaidAtUtc), null);
     }
 }

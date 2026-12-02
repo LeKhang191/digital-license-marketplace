@@ -74,6 +74,8 @@ services:
       context: .
       dockerfile: services/catalog-service/Dockerfile
     environment:
+      Preorder__EnableReservations: ${DLM_PREORDER_RESERVATIONS_ENABLED:-false}
+      Promotion__EnablePublicPricing: ${DLM_PROMOTION_PRICING_ENABLED:-false}
       CheapShark__Mode: ${CHEAPSHARK_MODE:-Live}
       CheapShark__ScheduledSyncEnabled: ${CHEAPSHARK_SCHEDULED_SYNC_ENABLED:-false}
       CheapShark__ScheduledSyncMinutes: ${CHEAPSHARK_SCHEDULED_SYNC_MINUTES:-60}
@@ -97,6 +99,11 @@ services:
       context: .
       dockerfile: services/order-service/Dockerfile
     environment:
+      Commerce__DemoTaxRatePercent: "${DLM_DEMO_TAX_RATE_PERCENT:-}"
+      Preorder__EnableReservations: ${DLM_PREORDER_RESERVATIONS_ENABLED:-false}
+      Preorder__EnableWalletPayment: ${DLM_PREORDER_WALLET_ENABLED:-false}
+      Preorder__EnableStockWait: ${DLM_PREORDER_STOCK_WAIT_ENABLED:-false}
+      Preorder__EnableStockReservation: ${DLM_PREORDER_STOCK_RESERVATION_ENABLED:-false}
       ConnectionStrings__OrderDb: "Host=postgres;Port=5432;Database=order_db;Username=app;Password=${DB_PASSWORD}"
       Services__CatalogUrl: "http://catalog:8080"
       Services__LicenseUrl: "http://license-vault:8080"
@@ -139,6 +146,7 @@ services:
       Keycloak__MetadataAddress: "http://keycloak:8080/realms/marketplace/.well-known/openid-configuration"
       Keycloak__Issuer: "${KEYCLOAK_PUBLIC_URL:-http://localhost:8081}/realms/marketplace"
 
+      Activation__EnableMock: "${DLM_ACTIVATION_MOCK_ENABLED:-false}"
       LicenseEncryption__EncryptionKey: "${LICENSE_ENCRYPTION_KEY:?LICENSE_ENCRYPTION_KEY required}"
       LicenseEncryption__FingerprintKey: "${LICENSE_FINGERPRINT_KEY:?LICENSE_FINGERPRINT_KEY required}"
 

@@ -9,7 +9,11 @@ public sealed record OrderPaidEvent(
     string? CustomerEmail,
     decimal Amount,
     IReadOnlyList<OrderItemRef> Items,
-    DateTime PaidAtUtc);
+    DateTime PaidAtUtc,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool WaitForStock = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool ReserveStock = false);
 
 // Order Service -> RabbitMQ: đã hoàn tiền xong
 public sealed record OrderRefundedEvent(
@@ -33,3 +37,7 @@ public sealed record OrderRefundRejectedEvent(
     decimal Amount,
     bool CustomerEmailVerified,
     string Reason);
+
+public sealed record OrderDeliveryDelayedEvent(
+    Guid ChangeId, Guid OrderId, string KeycloakUserId, string? CustomerEmail,
+    decimal Amount, bool CustomerEmailVerified, DateTime DeliveryAtUtc);

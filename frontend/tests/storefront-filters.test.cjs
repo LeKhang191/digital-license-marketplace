@@ -1,7 +1,7 @@
 // Run from frontend after npm ci:
 // npx --no-install tsc src/pages/storefrontFilters.ts --outDir /tmp/dlm-storefront-tests --module commonjs --target es2022 --skipLibCheck && node tests/storefront-filters.test.cjs /tmp/dlm-storefront-tests/pages/storefrontFilters.js
 const assert = require('node:assert/strict');
-const { filterProducts, pageNumbers, readPrice, PAGE_SIZE } = require(process.argv[2]);
+const { filterProducts, pageNumbers, readPrice, PAGE_SIZE, gameGenres, metadataCompleteness } = require(process.argv[2]);
 const products = Array.from({length: 59}, (_, i) => ({
   id: String(i), name: `Game ${String(i).padStart(2, '0')}`, description: 'Demo',
   category: i === 0 ? 'Software' : 'Game', price: (59-i)*1000,
@@ -30,4 +30,11 @@ assert.equal(readPrice('Infinity'),undefined);
 assert.equal(readPrice(''),undefined);
 products[0].isActive=false;
 assert.equal(f().length,58);
-console.log('PASS: 20 storefront filter and pagination assertions');
+const metadata = {...products[1], gameDetails:{system:'PC',productType:'Base Game',genres:'Adventure, RPG; RPG',developer:'Demo',publisher:'Demo',releaseDate:'2026-12-01',languages:'English',features:'Co-op'}};
+assert.deepEqual(gameGenres(metadata),['Adventure','RPG']);
+assert.deepEqual(gameGenres(products[1]),['Action']);
+assert.equal(filterProducts([metadata],{search:'',category:'',genre:'RPG',sort:'default'}).length,1);
+assert.equal(filterProducts([metadata],{search:'',category:'',genre:'Action',sort:'default'}).length,0);
+assert.equal(metadataCompleteness(metadata),8);
+assert.equal(metadataCompleteness(products[1]),1);
+console.log('PASS: 26 storefront filter, metadata and pagination assertions');

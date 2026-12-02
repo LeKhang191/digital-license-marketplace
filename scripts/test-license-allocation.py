@@ -138,7 +138,7 @@ def wait_for(fn, timeout=90):
     return False
 
 
-def create_product(name, quantity):
+def create_product(name, quantity, price=100000):
     slug = f"allocation-{RUN_ID}-{name}"
 
     product = request(
@@ -150,7 +150,7 @@ def create_product(name, quantity):
             "slug": slug,
             "description": "Development test only",
             "category": "Game",
-            "price": 100000,
+            "price": price,
             "isActive": True,
         }
     )

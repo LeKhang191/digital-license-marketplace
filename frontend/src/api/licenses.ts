@@ -159,3 +159,28 @@ export const listSupplierBatches = (id: string) => api<ImportBatch[]>(`/licenses
 
 export interface ReplacementHistoryItem { ticketId: string; oldLicenseId: string; newLicenseId: string; createdAtUtc: string }
 export const listReplacementHistory = (productId: string) => api<ReplacementHistoryItem[]>(`/licenses/replacement-history/${encodeURIComponent(productId)}`, { auth: true, cache: "no-store" });
+
+export async function getVariantAvailability(ids: string[]): Promise<Record<string, number>> {
+  const unique = [...new Set(ids)];
+  const chunks = Array.from({length: Math.ceil(unique.length / 100)}, (_, i) => unique.slice(i*100, (i+1)*100));
+  const responses = await Promise.all(chunks.map(productIds => api<{items: {productId: string; available: number}[]}>(
+    "/licenses/availability/batch", {method: "POST", cache: "no-store", body: JSON.stringify({productIds})})));
+  return Object.fromEntries(responses.flatMap(r => r.items.map(i => [i.productId, i.available])));
+}
+
+export function findLicenseSerial(serial: string) {
+  return api<LicenseKey>(`/licenses/serial/${encodeURIComponent(serial.trim())}`, {auth: true, cache: "no-store"});
+}
+
+export function getMyActivation(id: string) {
+  return api<import("./types").ActivationState>(`/licenses/me/${encodeURIComponent(id)}/activation`, {auth: true, cache: "no-store"});
+}
+export function changeMyActivation(id: string, request: import("./types").ActivationRequest) {
+  return api<import("./types").ActivationState>(`/licenses/me/${encodeURIComponent(id)}/activation`, {auth: true, method: "POST", cache: "no-store", body: JSON.stringify(request)});
+}
+export function getStaffActivation(id: string) {
+  return api<import("./types").StaffActivation>(`/licenses/${encodeURIComponent(id)}/activation`, {auth: true, cache: "no-store"});
+}
+export function setupMockActivation(id: string, request: import("./types").ActivationSetup) {
+  return api<import("./types").ActivationState>(`/licenses/${encodeURIComponent(id)}/activation/mock`, {auth: true, method: "POST", cache: "no-store", body: JSON.stringify(request)});
+}

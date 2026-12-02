@@ -10,6 +10,15 @@ export function readPrice(value: string | null): number | undefined {
   return Number.isFinite(number) && number >= 0 ? number : undefined;
 }
 
+export function gameGenres(product: Product): string[] {
+  const manual = (product.gameDetails?.genres ?? "").split(/[,;\n]/).map(s=>s.trim()).filter(Boolean);
+  return manual.length ? [...new Set(manual)] : (product.steam?.genres ?? []);
+}
+export function metadataCompleteness(product: Product): number {
+  const d = product.gameDetails, s = product.steam;
+  return [d?.system, d?.productType, gameGenres(product).join(","), d?.developer || s?.developers?.join(","), d?.publisher || s?.publishers?.join(","), d?.releaseDate || s?.releaseDate, d?.languages, d?.features].filter(v=>v?.trim()).length;
+}
+
 export function filterProducts(products: Product[], filters: {
   search: string; category: string; genre: string;
   min?: number; max?: number; sort: StoreSort;
@@ -19,7 +28,7 @@ export function filterProducts(products: Product[], filters: {
   const items = products.filter(p => p.isActive &&
     (!search || normalize(`${p.name} ${p.description ?? ""}`).includes(search)) &&
     (!filters.category || normalize(p.category) === normalize(filters.category)) &&
-    (!filters.genre || (p.steam?.genres ?? []).some(g => normalize(g) === normalize(filters.genre))) &&
+    (!filters.genre || gameGenres(p).some(g => normalize(g) === normalize(filters.genre))) &&
     (filters.min === undefined || p.price >= filters.min) &&
     (filters.max === undefined || p.price <= filters.max));
   const nameOrder = (a: Product, b: Product) => a.name.localeCompare(b.name, "vi", { sensitivity: "base" });

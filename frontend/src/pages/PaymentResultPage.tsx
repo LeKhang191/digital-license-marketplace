@@ -212,11 +212,14 @@ export function PaymentResultPage() {
           <>
             <p><StatusBadge status={order.status} /></p>
             {order.status === "PENDING" && <p className="muted">Đang chờ VNPay xác nhận. Vui lòng không đóng trang.</p>}
+            {order.status === "PREORDER_PAYING" && <p className="muted">Đang xác nhận thanh toán đặt trước.</p>}
+            {order.status === "PREORDER_EXPIRED" && <p>Đã hết hạn giữ chỗ.</p>}
+            {order.status === "PREORDER_PAID" && <p>Đã thanh toán đặt trước. Giao key dự kiến: {order.preorderDeliveryAtUtc ? new Date(order.preorderDeliveryAtUtc).toLocaleString() : "chưa xác định"}. Bảo hành bắt đầu khi giao key.</p>}
             {order.status === "PAID" && !gaveUp && <p className="muted">Thanh toán thành công. Hệ thống đang cấp Key cho bạn...</p>}
-            {gaveUp && <p className="muted">Hệ thống vẫn đang xử lý đơn hàng. Bạn có thể đóng trang này, Key sẽ được gửi qua email khi sẵn sàng. Trạng thái luôn cập nhật ở trang đơn hàng.</p>}
+            {gaveUp && <p className="muted">Hệ thống vẫn đang xử lý đơn hàng. Bạn có thể đóng trang này và xem key trong tài khoản khi sẵn sàng.</p>}
             {order.status === "COMPLETED" && (
               <>
-                <p>Key đã sẵn sàng trong tài khoản và thông báo đã được gửi qua email của bạn.</p>
+                <p>Key đã sẵn sàng trong tài khoản. Xem mã, đường dẫn game và hướng dẫn kích hoạt.</p>
                 <p style={{ marginTop: 12 }}>
                   <Link className="btn" to={`/my-licenses?orderId=${order.id}`}>
                     Xem License Key ngay
@@ -227,7 +230,7 @@ export function PaymentResultPage() {
             {order.status === "REFUNDING" && <p>Sản phẩm tạm hết Key. Chúng tôi đang hoàn tiền cho bạn.</p>}
             {order.status === "REFUNDED" && <p>Đã hoàn tiền. Rất tiếc về sự bất tiện này.</p>}
             {order.status === "CANCELED" && <p>Giao dịch không thành công nên đơn hàng đã bị hủy. Bạn có thể đặt đơn mới từ trang sản phẩm.</p>}
-            {["PAID", "COMPLETED", "REFUNDING", "REFUNDED"].includes(order.status) && (
+            {["PREORDER_PAID", "PAID", "COMPLETED", "REFUNDING", "REFUNDED"].includes(order.status) && (
               <p style={{ marginTop: 12 }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setReceipt(buildOrderReceipt(order, productName))}>
                   Xem chi tiết thanh toán

@@ -73,6 +73,14 @@ public sealed class OrdersController(
         }
     }
 
+    [HttpPost("{id:guid}/cancel-reservation")]
+    public async Task<IActionResult> CancelReservation(Guid id, CancellationToken ct)
+    {
+        if (UserId is null) return Unauthorized();
+        var (order, error) = await orders.CancelReservationAsync(UserId, id, ct);
+        return error is not null ? MapError(error) : Ok(order);
+    }
+
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
@@ -94,6 +102,10 @@ public sealed class OrdersController(
         OrderErrors.PaymentNotConfigured or OrderErrors.PaymentUnavailable => StatusCode(503,
             new { error = "VNPay is not configured" }),
         OrderErrors.OrderNotFound => NotFound(),
+        OrderErrors.VoucherInvalid => BadRequest(new { code = error, error = "Mã giảm giá không hợp lệ hoặc không áp dụng cho giỏ hàng." }),
+        OrderErrors.PromotionLimit => Conflict(new { code = error, error = "Đã hết lượt khuyến mãi hoặc vượt giới hạn mỗi khách hàng." }),
+        OrderErrors.PromotionWalletOnly => Conflict(new { code = error, error = "Khuyến mãi giới hạn số lượng hiện chỉ hỗ trợ Ví DLM, không áp dụng đặt trước." }),
+        OrderErrors.PriceChanged => Conflict(new { code = error, error = "Giá đã thay đổi. Vui lòng tải lại trang để xác nhận giá mới." }),
 
         OrderErrors.InsufficientWalletBalance => Conflict(new
         {
@@ -101,6 +113,10 @@ public sealed class OrdersController(
             error = "Số dư Marketplace Balance không đủ."
         }),
 
+        OrderErrors.PreorderNotCancelable => Conflict(new { code = error, error = "Không thể hủy giữ chỗ khi thanh toán đã bắt đầu." }),
+        OrderErrors.PreorderUnavailable or OrderErrors.PreorderLimit or OrderErrors.PreorderPaymentDisabled => Conflict(new { code = error, error }),
+        OrderErrors.RegionRestricted => BadRequest(new { code = error, error = "Quốc gia kích hoạt không phù hợp hoặc chưa được chọn." }),
+        OrderErrors.InvalidCountry => BadRequest(new { code = error, error = "Quốc gia kích hoạt không hợp lệ." }),
         OrderErrors.InvalidQuantity => BadRequest(new
         {
             code = OrderErrors.InvalidQuantity,

@@ -66,6 +66,7 @@ builder.Services.Configure<RabbitMqOptions>(
 
 builder.Services.AddSingleton<RabbitMqPublisher>();
 builder.Services.AddHostedService<OutboxWorker>();
+builder.Services.AddHostedService<PreorderRecoveryWorker>();
 builder.Services.AddScoped<IOrderManager, OrderManager>();
 builder.Services.AddKeycloakAuth(builder.Configuration);
 

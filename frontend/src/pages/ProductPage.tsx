@@ -1,6 +1,10 @@
+import { LicensePolicySummary } from "../components/LicenseActivation";
 
+import { regionLabel } from "./regionPolicy";
+import { isPreorderOpen } from "./preorder";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { getVariantAvailability } from "../api/licenses";
 import { getProduct, listVariants } from "../api/products";
 import type { Product } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
@@ -23,7 +27,10 @@ export function ProductPage() {
 
   const [product, setProduct] = useState<Product | null>(null);
   const [variants, setVariants] = useState<Product[]>([]);
+  const [stock, setStock] = useState<Record<string, number>>({});
+  const [stockError, setStockError] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const [preorderQuantity,setPreorderQuantity] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [addedNotice, setAddedNotice] = useState(false);
 
@@ -42,15 +49,25 @@ export function ProductPage() {
 
     setProduct(null);
     setVariants([]);
+    setStock({});
+    setStockError(false);
     setError(null);
     setQuantity(1);
+    setPreorderQuantity(1);
 
     if (!id) return;
 
     getProduct(id)
-      .then((data) => {
-        if (!cancelled) setProduct(data);
-        if (data.familyCode) void listVariants(data.id).then(items => { if (!cancelled) setVariants(items); }).catch(() => { /* detail remains usable */ });
+      .then(async (data) => {
+        if (cancelled) return;
+        setProduct(data);
+        const items = await listVariants(data.id).catch(() => [data]);
+        if (cancelled) return;
+        setVariants(items);
+        try {
+          const counts = await getVariantAvailability([data.id, ...items.map(v => v.id)]);
+          if (!cancelled) setStock(counts);
+        } catch { if (!cancelled) setStockError(true); }
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message);
@@ -62,7 +79,7 @@ export function ProductPage() {
   }, [id]);
 
   function buyNow() {
-    if (!product || !ready) return;
+    if (!product || !ready || (stock[product.id] ?? 0) < quantity) return;
 
     if (authenticated && !isCustomer) {
       setError("Chỉ khách hàng mới có thể mua sản phẩm.");
@@ -73,7 +90,7 @@ export function ProductPage() {
   }
 
   function addToCart() {
-    if (!product || !ready || (authenticated && !isCustomer)) return;
+    if (!product || !ready || (stock[product.id] ?? 0) < quantity || (authenticated && !isCustomer)) return;
     addItem(product, quantity);
     setAddedNotice(true);
     if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
@@ -84,9 +101,12 @@ export function ProductPage() {
     setError(null);
   }
 
+  const planOpen = (p: Product) => isPreorderOpen(p.preorderPlan);
   const canPurchase =
     ready && (!authenticated || isCustomer);
 
+  const available = product ? stock[product.id] : undefined;
+  const maxQuantity = Math.max(1, Math.min(10, available ?? 1));
   const total = product ? product.price * quantity : 0;
 
   return (
@@ -111,18 +131,28 @@ export function ProductPage() {
           </div>
 
           <h1>{product.name}</h1>
-          {(product.platform || product.region || product.edition) && <p className="muted">{[product.platform, product.region, product.edition].filter(Boolean).join(" · ")}</p>}
-          {variants.length > 1 && <label>
-            {t("Chọn phiên bản", "Choose variant")}
-            <select value={product.id} onChange={e => navigate(`/products/${e.target.value}`)}>
-              {variants.map(v => <option key={v.id} value={v.id}>{[v.name, v.platform, v.region, v.edition, vnd(v.price)].filter(Boolean).join(" · ")}</option>)}
-            </select>
-          </label>}
+          {(product.platform || product.region || product.edition) && <p className="muted">{[product.gameDetails?.system, product.platform, product.region, product.edition].filter(Boolean).join(" · ")}</p>}
+          {variants.length > 1 && <fieldset><legend>{t("Chọn phiên bản", "Choose variant")}</legend>
+            <div className="row" style={{flexWrap: "wrap"}}>{variants.map(v => <button type="button" key={v.id}
+              className="btn btn-secondary" aria-pressed={v.id === product.id}
+              disabled={v.id === product.id || (!(stock[v.id] > 0) && !planOpen(v))} style={{opacity: v.id !== product.id && !(stock[v.id] > 0) && !planOpen(v) ? 0.5 : 1, outline: v.id === product.id ? "2px solid currentColor" : undefined}} onClick={() => navigate(`/products/${v.id}`)}>
+              {[v.gameDetails?.system, v.platform, v.region, v.edition, vnd(v.price)].filter(Boolean).join(" · ")}
+              {planOpen(v) ? ` · ${t("Đặt trước", "Preorder")}` : stock[v.id] === 0 ? ` · ${t("Hết hàng", "Sold out")}` : ""}
+            </button>)}</div></fieldset>}
+          {variants.filter(v => v.gameDetails?.editionContents).length > 1 && <details><summary>{t('So sánh nội dung phiên bản','Compare edition contents')}</summary>{variants.filter(v => v.gameDetails?.editionContents).map(v => <div key={v.id}><strong>{[v.gameDetails?.system,v.platform,v.edition].filter(Boolean).join(' · ') || v.name}</strong><p style={{whiteSpace:'pre-wrap'}}>{v.gameDetails?.editionContents}</p></div>)}</details>}
+          <p role="status">{stockError ? t("Không thể kiểm tra tồn kho", "Stock check unavailable") : available === undefined ? t("Đang kiểm tra tồn kho...", "Checking stock...") : available > 0 ? t("Còn hàng", "In stock") : t("Hết hàng", "Sold out")}</p>
+          <LicensePolicySummary policy={product.licensePolicy}/>
+          {product.storeUrl && <p><a href={product.storeUrl} target="_blank" rel="noopener noreferrer">{t("Xem game chính thức", "Official game page")}</a></p>}
 
           {product.description && <p>{product.description}</p>}
+          <p className="muted">{regionLabel(product.regionPolicy, t("vi", "en"))}</p>
+          {product.gameDetails && <dl>{([['productType','Loại sản phẩm','Product type'],['genres','Thể loại','Genres'],['developer','Nhà phát triển','Developer'],['publisher','Nhà phát hành','Publisher'],['releaseDate','Ngày phát hành','Release date'],['languages','Ngôn ngữ','Languages'],['features','Tính năng','Features'],['players','Chế độ / số người chơi','Players'],['minimumRequirements','Cấu hình tối thiểu','Minimum requirements'],['recommendedRequirements','Cấu hình đề nghị','Recommended requirements'],['editionContents','Nội dung phiên bản','Edition contents']] as const).map(([key,vi,en]) => product.gameDetails?.[key] ? <div key={key}><dt>{t(vi,en)}</dt><dd style={{whiteSpace:'pre-wrap'}}>{product.gameDetails[key]}</dd></div> : null)}</dl>}
+          {product.gameDetails?.trailerUrl && <p><a href={product.gameDetails.trailerUrl} target="_blank" rel="noopener noreferrer">{t("Xem trailer", "Watch trailer")}</a></p>}
+          {product.gameDetails?.baseGameId && <p><button type="button" className="btn btn-secondary" onClick={() => navigate(`/products/${product.gameDetails!.baseGameId}`)}>{t('Xem game gốc (nếu còn bán)','View base game (if available)')}</button></p>}
 
           {product.warrantyDays != null && <p>{product.warrantyDays > 0 ? `Bảo hành ${product.warrantyDays} ngày` : "Không có bảo hành theo thời hạn"}</p>}
           <p className="price" style={{ fontSize: 24 }}>
+            {product.promotion && <del className="muted" style={{ marginRight: 8 }}>{vnd(product.promotion.basePrice)}</del>}
             {vnd(product.price)}
           </p>
 
@@ -138,17 +168,18 @@ export function ProductPage() {
                   <div className="quantity-stepper">
                     <button type="button" aria-label={t("Giảm số lượng", "Decrease quantity")} disabled={quantity <= 1}
                       onClick={() => setQuantity(n => Math.max(1, n - 1))}>−</button>
-                    <input id="purchase-quantity" type="number" min={1} max={10} step={1}
+                    <input id="purchase-quantity" type="number" min={1} max={maxQuantity} step={1}
                       value={quantity}
-                      onChange={e => setQuantity(Math.min(10, Math.max(1, Math.trunc(Number(e.target.value) || 1))))} />
-                    <button type="button" aria-label={t("Tăng số lượng", "Increase quantity")} disabled={quantity >= 10}
-                      onClick={() => setQuantity(n => Math.min(10, n + 1))}>+</button>
+                      onChange={e => setQuantity(Math.min(maxQuantity, Math.max(1, Math.trunc(Number(e.target.value) || 1))))} />
+                    <button type="button" aria-label={t("Tăng số lượng", "Increase quantity")} disabled={quantity >= maxQuantity}
+                      onClick={() => setQuantity(n => Math.min(maxQuantity, n + 1))}>+</button>
                   </div>
                 </div>
 
                 <button
                   type="button"
                   className="btn purchase-btn"
+                  disabled={(available ?? 0) < quantity}
                   onClick={buyNow}
                 >
                   {t("Mua ngay", "Buy Now")}
@@ -157,12 +188,20 @@ export function ProductPage() {
                 <button
                   type="button"
                   className="btn btn-secondary purchase-btn"
+                  disabled={(available ?? 0) < quantity}
                   onClick={addToCart}
                 >
                   {t("Thêm vào giỏ", "Add to Cart")}
                 </button>
               </div>
 
+              {product.preorderPlan && planOpen(product) && <section className="card" style={{marginTop: 12}}>
+                <strong>{t("Đặt trước", "Preorder")} · {vnd(product.preorderPlan.price)}</strong>
+                <p>{t("Giao key dự kiến", "Expected delivery")}: {new Date(product.preorderPlan.deliveryAtUtc).toLocaleString()}</p>
+                <p className="muted">{t("Giữ chỗ trước, xác nhận giá và thanh toán bằng ví trong lịch sử mua hàng.", "Reserve first, then review your price and pay by wallet in order history.")}</p>
+                <label>{t("Số lượng đặt trước", "Preorder quantity")}<input type="number" min={1} max={Math.min(10,product.preorderPlan.quantityLimit)} value={preorderQuantity} onChange={e=>setPreorderQuantity(Math.min(10,product.preorderPlan!.quantityLimit,Math.max(1,Math.trunc(Number(e.target.value)||1))))}/></label>
+                <button type="button" className="btn" onClick={() => navigate(`/checkout?productId=${encodeURIComponent(product.id)}&qty=${preorderQuantity}&preorder=1`)}>{t("Đặt trước", "Preorder")}</button>
+              </section>}
               <div className="cart-added-slot" role="status">
                 <div className="cart-added-inline" hidden={!addedNotice}>
                   {t("Đã thêm vào giỏ hàng.", "Added to cart.")}{" "}
@@ -202,12 +241,12 @@ export function ProductPage() {
         </div>
       {product.steam && <section className="steam-details card">
         <h2>Thông tin game</h2>
-        {!!product.steam.genres.length && <p>{product.steam.genres.join(" · ")}</p>}
-        {!!product.steam.developers.length && <p>Nhà phát triển: {product.steam.developers.join(", ")}</p>}
-        {!!product.steam.publishers.length && <p>Nhà phát hành: {product.steam.publishers.join(", ")}</p>}
-        {product.steam.releaseDate && <p>Ngày phát hành: {product.steam.releaseDate}</p>}
-        <a href={`https://store.steampowered.com/app/${product.steam.appId}/`} target="_blank" rel="noopener noreferrer">Steam Store ↗</a>
-        {product.steam.trailerUrl && <video controls preload="none" src={product.steam.trailerUrl} />}
+        {!product.gameDetails?.genres && !!product.steam.genres.length && <p>{product.steam.genres.join(" · ")}</p>}
+        {!product.gameDetails?.developer && !!product.steam.developers.length && <p>Nhà phát triển: {product.steam.developers.join(", ")}</p>}
+        {!product.gameDetails?.publisher && !!product.steam.publishers.length && <p>Nhà phát hành: {product.steam.publishers.join(", ")}</p>}
+        {!product.gameDetails?.releaseDate && product.steam.releaseDate && <p>Ngày phát hành: {product.steam.releaseDate}</p>}
+
+        {!product.gameDetails?.trailerUrl && product.steam.trailerUrl && <video controls preload="none" src={product.steam.trailerUrl} />}
         {!!product.steam.screenshots.length && <><h2>Hình ảnh trong game</h2><div className="steam-gallery">{product.steam.screenshots.map((url,i)=><a key={i} href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt={`Screenshot ${i+1}`} loading="lazy"/></a>)}</div></>}
         {(product.steam.minimumRequirements || product.steam.recommendedRequirements) && <><h2>Cấu hình PC</h2><div className="steam-requirements">{product.steam.minimumRequirements && <div><h3>Tối thiểu</h3><p>{product.steam.minimumRequirements}</p></div>}{product.steam.recommendedRequirements && <div><h3>Khuyến nghị</h3><p>{product.steam.recommendedRequirements}</p></div>}</div></>}
       </section>}

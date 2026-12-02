@@ -1,3 +1,4 @@
+import { CoordinatorActivation, LicensePolicySummary } from "../components/LicenseActivation";
 import { InventoryMovements } from "./InventoryMovements";
 import { PagedRows } from "../components/PagedRows";
 import { inventoryRows, stockLevel, stockValuation, variantLabel, matchesVariant } from "./inventoryMetrics";
@@ -14,11 +15,12 @@ import { previewLicenseFile } from "./licenseFilePreview";
 import { NavLink, useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
-import { listProducts } from "../api/products";
+import { listProducts, listEarlyInventoryProducts } from "../api/products";
 
 import {
   listLicenseInventory,
   listProductLicenses,
+  findLicenseSerial,
   importLicenseFile,
   disableLicense,
   getKinguinQuote,
@@ -67,6 +69,17 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
   const [stockFilter, setStockFilter] = useState("all");
   const [variantFilters, setVariantFilters] = useState({platform: "", region: "", edition: ""});
   const [lowThreshold, setLowThreshold] = useState(5);
+  const [serialQuery, setSerialQuery] = useState("");
+  const [serialResult, setSerialResult] = useState<LicenseKey | null>(null);
+  const [serialError, setSerialError] = useState("");
+  const [serialBusy, setSerialBusy] = useState(false);
+  async function lookupSerial() {
+    if (serialBusy || !serialQuery.trim()) return;
+    setSerialResult(null); setSerialError(""); setSerialBusy(true);
+    try { setSerialResult(await findLicenseSerial(serialQuery)); }
+    catch { setSerialError("Không tìm thấy serial hoặc không thể tra cứu."); }
+    finally { setSerialBusy(false); }
+  }
   const [statusFilter, setStatusFilter] = useState("all");
   const [showTestProducts, setShowTestProducts] = useState(false);
   const [lookupId, setLookupId] = useState("");
@@ -250,6 +263,18 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           items.push(...response.items);
         }
 
+        if (isImport) {
+          const early = await listEarlyInventoryProducts(1);
+          const scheduled = [...early.items];
+          for (let page = 2; page <= Math.ceil(early.total / early.pageSize); page++) {
+            scheduled.push(...(await listEarlyInventoryProducts(page)).items);
+          }
+          const known = new Set(items.map(p => p.id));
+          for (const p of scheduled) {
+            if (!known.has(p.id)) { items.push(p); known.add(p.id); }
+          }
+        }
+
         const stock = await listLicenseInventory();
 
         if (cancelled) return;
@@ -334,12 +359,14 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
       total: acc.total + item.total,
       available: acc.available + item.available,
       assigned: acc.assigned + item.assigned,
+      reserved: acc.reserved + (item.reserved ?? 0),
       disabled: acc.disabled + item.disabled,
     }),
     {
       total: 0,
       available: 0,
       assigned: 0,
+      reserved: 0,
       disabled: 0,
     }
   );
@@ -396,10 +423,11 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
     }
 
     const cost = unitCost.trim() ? Number(unitCost) : undefined;
-    if (!sources.some(s => s.id === sourceId && s.isActive) || (cost !== undefined && (!Number.isFinite(cost) || cost < 0 || cost > 1e12 || Math.round(cost * 100) / 100 !== cost))) {
+    const demoImport = selectedProduct.slug.startsWith("activation-demo-");
+    if (!demoImport && (!sources.some(s => s.id === sourceId && s.isActive) || (cost !== undefined && (!Number.isFinite(cost) || cost < 0 || cost > 1e12 || Math.round(cost * 100) / 100 !== cost)))) {
       setError("Vui lòng nhập nguồn hàng và giá vốn hợp lệ (VND)."); return;
     }
-    const metadata = { supplierId: sourceId, reference: sourceRef.trim() || undefined, unitCostVnd: cost };
+    const metadata = demoImport ? undefined : { supplierId: sourceId, reference: sourceRef.trim() || undefined, unitCostVnd: cost };
     setBusy(true);
 
     try {
@@ -482,7 +510,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
   }
 
   const matches = (name: string) => name.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"));
-  const isTestProduct = (p: Product) => /^TEST(?:\s|$)/i.test(p.name) || /^(?:license-vault-test|allocation-)/i.test(p.slug);
+  const isTestProduct = (p: Product) => /^TEST(?:\s|$)/i.test(p.name) || /^(?:license-vault-test|allocation-|activation-demo-)/i.test(p.slug);
   const filteredProducts = products.filter(p => p.isActive && (showTestProducts || !isTestProduct(p)) && matches(variantLabel(p)));
   const activeStockProducts = products.filter(p => p.isActive && (showTestProducts || !isTestProduct(p)));
   const allStockRows = inventoryRows(inventory, activeStockProducts).filter(row => showTestProducts || !products.some(p => p.id === row.productId && isTestProduct(p)));
@@ -514,6 +542,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           </strong>
         </div>
 
+        <div className="card"><h2>Đã giữ cho đặt trước</h2><strong>{loading ? "—" : totals.reserved}</strong></div>
         <div className="card">
           <h2>Đã cấp phát</h2>
           <strong className="license-assigned">
@@ -549,6 +578,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
 
         <fieldset disabled={busy || loading}>
           <div className="license-form">
+            {selectedProduct?.slug.startsWith("activation-demo-") ? <p className="muted">Kho mô phỏng — chỉ nhận key DEMO-ACTIVATION, không khai báo nhà cung cấp hoặc giá vốn.</p> : <>
             <label>Nhà cung cấp / nguồn hàng
               <select required value={sourceId} onChange={e => setSourceId(e.target.value)} disabled={sourcesLoading || !!sourcesError}>
                 <option value="">{sourcesLoading ? "Đang tải nguồn hàng..." : "Chọn nhà cung cấp"}</option>
@@ -558,14 +588,15 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
             </label>
             <label>Mã lô / chứng từ (không bắt buộc)<input maxLength={120} value={sourceRef} onChange={e => setSourceRef(e.target.value)} /></label>
             <label>Giá nhập một key (VND, không bắt buộc)<input type="number" min="0" max="1000000000000" step="0.01" value={unitCost} onChange={e => setUnitCost(e.target.value)} /></label>
+            </>}
             <label>Tìm sản phẩm trong Catalog
               <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tên game, nền tảng, khu vực" disabled={!!mockRequest || mockBusy || integrationBusy} />
             </label>
-            <label>Sản phẩm đang mở bán
+            <label>Sản phẩm đang mở bán hoặc chuẩn bị phát hành
               <select required value={productId} onChange={e => changeProduct(e.target.value)} disabled={loading || !!mockRequest || mockBusy || integrationBusy}>
                 <option value="">Chọn sản phẩm</option>
                 {selectedProduct && !filteredProducts.some(p => p.id === productId) && <option value={productId}>{variantLabel(selectedProduct)}</option>}
-                {filteredProducts.map(p => <option key={p.id} value={p.id}>{variantLabel(p)}</option>)}
+                {filteredProducts.map(p => <option key={p.id} value={p.id}>{variantLabel(p)}{p.publishAtUtc && Date.parse(p.publishAtUtc) > Date.now() ? " — Chưa mở bán" : ""}</option>)}
               </select>
             </label>
             <label className="license-test-toggle"><input type="checkbox" checked={showTestProducts} onChange={e => setShowTestProducts(e.target.checked)} disabled={!!mockRequest || mockBusy || integrationBusy} /> Hiện sản phẩm kiểm thử</label>
@@ -621,7 +652,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                   busy ||
                   loading ||
                   !selectedProduct?.isActive ||
-                  sourcesLoading || !!sourcesError || !sources.some(s => s.id === sourceId && s.isActive) ||
+                  (!selectedProduct?.slug.startsWith("activation-demo-") && (sourcesLoading || !!sourcesError || !sources.some(s => s.id === sourceId && s.isActive))) ||
                   !file || previewLoading || !preview || !!previewError || preview.candidates === 0
                 }
               >
@@ -782,7 +813,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           {batchError && <p role="alert">{batchError}</p>}
           <PagedRows key={batchFilter} rows={batches.filter(b => b.supplierName.toLowerCase().includes(batchFilter.trim().toLowerCase()))} render={pageRows => <div style={{overflowX: "auto"}}><table className="admin-table"><thead><tr><th>Thời gian / mã lô</th><th>Nguồn hàng</th><th>Sản phẩm</th><th>Phương thức</th><th>Nhập / trùng / lỗi</th><th>Giá vốn (VND)</th><th>Chứng từ</th></tr></thead><tbody>
             {pageRows.map(b => <tr key={b.id}>
-              <td>{new Date(b.createdAtUtc).toLocaleString("vi-VN")}<br />{b.reference || b.id.slice(0,8)}</td><td>{b.supplierName}</td><td>{productName(b.productId)}</td><td>{b.method}</td><td>{b.imported} / {b.duplicates} / {b.invalid}</td><td>{b.unitCostVnd == null ? "Chưa khai báo" : vnd(b.unitCostVnd * b.imported)}</td>
+              <td>{new Date(b.createdAtUtc).toLocaleString("vi-VN")}<br />{b.reference || b.id.slice(0,8)}</td><td>{b.supplierName}</td><td>{productName(b.productId)}</td><td>{b.method === "ACTIVATION_MOCK" ? "Mô phỏng kích hoạt" : b.method}</td><td>{b.imported} / {b.duplicates} / {b.invalid}</td><td>{b.unitCostVnd == null ? "Chưa khai báo" : vnd(b.unitCostVnd * b.imported)}</td>
               <td><button type="button" className="btn btn-secondary" onClick={() => setBatchReceipt({
                 title: "Phiếu nhập kho",
                 subtitle: "Chứng từ ghi nhận lô nhập License Key nội bộ",
@@ -793,7 +824,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                   { label: "Mã lô hệ thống", value: b.id },
                   { label: "Nguồn hàng", value: b.supplierName },
                   { label: "Sản phẩm", value: productName(b.productId) },
-                  { label: "Phương thức", value: b.method },
+                  { label: "Phương thức", value: b.method === "ACTIVATION_MOCK" ? "Mô phỏng kích hoạt" : b.method },
                   { label: "Số lượng nhập / trùng / lỗi", value: `${b.imported} / ${b.duplicates} / ${b.invalid}` },
                   { label: "Đơn giá vốn", value: b.unitCostVnd == null ? "Chưa khai báo" : vnd(b.unitCostVnd) },
                 ],
@@ -892,6 +923,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                 <th>Sản phẩm</th>
                 <th>Tổng Key</th>
                 <th>Khả dụng</th>
+                <th>Đã giữ</th>
                 <th>Đã cấp</th>
                 <th>Vô hiệu hóa</th>
                 <th>Cảnh báo</th><th>Giá vốn tồn khả dụng</th><th>Lãi gộp dự kiến (key có giá vốn)</th>
@@ -917,6 +949,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                     {item.available}
                   </td>
 
+                  <td>{item.reserved ?? 0}</td>
                   <td>{item.assigned}</td>
 
                   <td>{item.disabled}</td>
@@ -954,6 +987,14 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
         className="card admin-table-container"
       >
         <h2>Danh sách License Key</h2>
+        <form onSubmit={e => {e.preventDefault(); void lookupSerial();}} className="row">
+          <input aria-label="Mã serial" placeholder="Mã serial DLM-..." maxLength={36} value={serialQuery} onChange={e => setSerialQuery(e.target.value)} />
+          <button className="btn btn-secondary" disabled={serialBusy || !serialQuery.trim()}>Tra cứu serial</button>
+        </form>
+        {serialError && <p role="alert">{serialError}</p>}
+        {serialResult && <p role="status"><code>{serialResult.serialNumber}</code> · {productName(serialResult.productId)} · {serialResult.status === "AVAILABLE" ? "Khả dụng" : serialResult.status === "ASSIGNED" ? "Đã cấp phát" : serialResult.status === "RESERVED" ? "Đã giữ" : "Vô hiệu hóa"}</p>}
+
+        {serialResult && <>{products.find(p => p.id === serialResult.productId)?.licensePolicy && <><p className="muted">Chính sách catalog hiện tại (tham khảo)</p><LicensePolicySummary policy={products.find(p => p.id === serialResult.productId)?.licensePolicy}/></>}<CoordinatorActivation key={serialResult.id} id={serialResult.id}/></>}
 
         {productId && (
           <p className="muted">
@@ -961,7 +1002,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           </p>
         )}
 
-        <label>Trạng thái <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">Tất cả</option><option value="AVAILABLE">Khả dụng</option><option value="ASSIGNED">Đã cấp phát</option><option value="DISABLED">Vô hiệu hóa</option></select></label>
+        <label>Trạng thái <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">Tất cả</option><option value="AVAILABLE">Khả dụng</option><option value="ASSIGNED">Đã cấp phát</option><option value="RESERVED">Đã giữ</option><option value="DISABLED">Vô hiệu hóa</option></select></label>
         {detailError && (
           <div className="alert">{detailError}</div>
         )}
@@ -984,7 +1025,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
             <PagedRows key={JSON.stringify([productId,statusFilter])} rows={filteredLicenses} render={pageRows => <div className="staff-table-scroll"><table className="admin-table">
               <thead>
                 <tr>
-                  <th>License ID</th>
+                  <th>Mã serial</th>
                   <th>Trạng thái</th>
                   <th>Ngày nhập</th>
                   <th>Ngày cấp phát</th>
@@ -997,8 +1038,8 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                 {pageRows.map((license) => (
                   <tr key={license.id}>
                     <td>
-                      <code title={license.id}>
-                        {license.id.slice(0, 8)}
+                      <code style={{overflowWrap:"anywhere"}}>
+                        {license.serialNumber ?? license.id.slice(0, 8)}
                       </code>
                     </td>
 
@@ -1013,7 +1054,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
                           ? "Khả dụng"
                           : license.status === "ASSIGNED"
                             ? "Đã cấp phát"
-                            : "Vô hiệu hóa"}
+                            : license.status === "RESERVED" ? "Đã giữ" : "Vô hiệu hóa"}
                       </span>
                     </td>
 

@@ -6,3 +6,9 @@ node --experimental-strip-types tests/inventory-metrics.test.cjs "$PWD/src/pages
 node --experimental-strip-types tests/storefront-filters.test.cjs "$PWD/src/pages/storefrontFilters.ts"
 
 node --experimental-strip-types tests/warranty.test.cjs "$PWD/src/pages/warranty.ts"
+
+node --experimental-strip-types tests/license-policy.test.cjs "$PWD/src/pages/licensePolicy.ts"
+
+node --experimental-strip-types tests/region-policy.test.cjs "$PWD/src/pages/regionPolicy.ts"
+
+node --experimental-strip-types tests/preorder.test.cjs "$PWD/src/pages/preorder.ts"

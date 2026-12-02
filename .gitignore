@@ -544,3 +544,19 @@ security-reports/
 
 /regression.txt
 /phase3.txt
+/phase4.txt
+/jira.txt
+/jira-network.txt
+/jira-test.txt
+/network.txt
+
+/activation.txt
+
+/catalog.txt
+/activation-retry.txt
+
+/region.txt
+
+/promotion-final.txt
+/promotion-final-retry.txt
+/dlm-source.zip

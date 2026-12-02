@@ -41,7 +41,8 @@ public sealed class LicenseRefundService(
             request.Mode is not (
                 "UNREVEALED" or
                 "OUT_OF_STOCK" or
-                "VERIFIED_DEFECT"))
+                "VERIFIED_DEFECT" or
+                "PREORDER_CANCEL"))
         {
             return (null, "INVALID_REFUND_REQUEST");
         }
@@ -71,12 +72,11 @@ public sealed class LicenseRefundService(
         }
 
         var allocation = await db.AllocationResults
-            .AsNoTracking()
             .SingleOrDefaultAsync(
                 x => x.OrderId == request.OrderId, ct);
 
-        if (allocation is null ||
-            allocation.CustomerId != request.CustomerId)
+        if ((allocation is null && request.Mode != "PREORDER_CANCEL") ||
+            (allocation is not null && allocation.CustomerId != request.CustomerId))
         {
             return (null, "ALLOCATION_NOT_FOUND");
         }
@@ -86,7 +86,7 @@ public sealed class LicenseRefundService(
                 SELECT *
                 FROM license_keys
                 WHERE "OrderId" = {request.OrderId}
-                  AND "Status" = {LicenseStatus.Assigned}
+                  AND ("Status" = {LicenseStatus.Assigned} OR ({request.Mode == "PREORDER_CANCEL"} AND "Status" = {LicenseStatus.Reserved}))
                 ORDER BY "Id"
                 FOR UPDATE
                 """)
@@ -99,9 +99,19 @@ public sealed class LicenseRefundService(
             return (null, "LICENSE_OWNER_CONFLICT");
         }
 
-        if (request.Mode == "OUT_OF_STOCK")
+        if (request.Mode == "PREORDER_CANCEL")
         {
-            if (allocation.Status != "OUT_OF_STOCK" ||
+            // The Order transaction has stopped final fulfillment. Early stock claims
+            // may already exist; freeze them under the same order lock until credit.
+            if ((allocation is not null && allocation.Status is not ("RESERVING_STOCK" or "STOCK_RESERVED")) ||
+                (allocation is null && keys.Count != 0) ||
+                keys.Any(k => k.Status != LicenseStatus.Reserved || k.AssignedAtUtc != null || k.RevealedAtUtc != null))
+                return (null, "REFUND_NOT_ELIGIBLE");
+            if (allocation is not null) allocation.Status = "CANCELED";
+        }
+        else if (request.Mode == "OUT_OF_STOCK")
+        {
+            if (allocation?.Status != "OUT_OF_STOCK" ||
                 keys.Count != 0)
             {
                 return (null, "REFUND_NOT_ELIGIBLE");
@@ -109,7 +119,7 @@ public sealed class LicenseRefundService(
         }
         else
         {
-            if (allocation.Status != "ASSIGNED" ||
+            if (allocation?.Status != "ASSIGNED" ||
                 keys.Count == 0)
             {
                 return (null, "REFUND_NOT_ELIGIBLE");
@@ -117,7 +127,7 @@ public sealed class LicenseRefundService(
 
             var assigned =
                 JsonSerializer.Deserialize<KeyAssignedEvent>(
-                    allocation.Payload,
+                    allocation!.Payload,
                     new JsonSerializerOptions(
                         JsonSerializerDefaults.Web));
 
@@ -228,7 +238,7 @@ public sealed class LicenseRefundService(
                 SELECT *
                 FROM license_keys
                 WHERE "OrderId" = {orderId}
-                  AND "Status" = {LicenseStatus.Assigned}
+                  AND ("Status" = {LicenseStatus.Assigned} OR ({guard.Mode == "PREORDER_CANCEL"} AND "Status" = {LicenseStatus.Reserved}))
                 ORDER BY "Id"
                 FOR UPDATE
                 """)
@@ -241,7 +251,12 @@ public sealed class LicenseRefundService(
             return (null, "LICENSE_OWNER_CONFLICT");
         }
 
-        if (guard.Mode == "OUT_OF_STOCK")
+        if (guard.Mode == "PREORDER_CANCEL")
+        {
+            if (keys.Any(k => k.Status != LicenseStatus.Reserved || k.AssignedAtUtc != null || k.RevealedAtUtc != null))
+                return (null, "LICENSE_STATE_CONFLICT");
+        }
+        else if (guard.Mode == "OUT_OF_STOCK")
         {
             if (keys.Count != 0)
                 return (null, "LICENSE_STATE_CONFLICT");

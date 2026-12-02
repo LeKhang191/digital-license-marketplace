@@ -26,13 +26,16 @@ public sealed class AvailabilityController(
             });
 
         var allowDemo = config["Kinguin:Mode"] == "Mock" && config.GetValue<bool>("Kinguin:DemoAutoImport");
+        var allowActivationMock = config.GetValue<bool>("Activation:EnableMock");
         var available = await db.LicenseKeys
             .AsNoTracking()
             .CountAsync(k =>
                 k.ProductId == productId &&
-                k.Status == LicenseStatus.Available && (allowDemo || !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "MOCK_API")),
+                k.Status == LicenseStatus.Available && (allowDemo || !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "MOCK_API")) &&
+                (allowActivationMock || !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "ACTIVATION_MOCK")),
                 ct);
 
+        available = Math.Max(0, available - await StockPriority.CountProtectedAsync(db, productId, ct));
         return Ok(new
         {
             productId,
@@ -69,20 +72,23 @@ public sealed class AvailabilityController(
         var allowDemo = config["Kinguin:Mode"] == "Mock" &&
             config.GetValue<bool>("Kinguin:DemoAutoImport");
 
+        var allowActivationMock = config.GetValue<bool>("Activation:EnableMock");
         var counts = await db.LicenseKeys
             .AsNoTracking()
             .Where(k =>
                 ids.Contains(k.ProductId) &&
                 k.Status == LicenseStatus.Available &&
                 (allowDemo || !db.Set<LicenseImportBatch>().Any(
-                    b => b.Id == k.ImportBatchId && b.Method == "MOCK_API")))
+                    b => b.Id == k.ImportBatchId && b.Method == "MOCK_API")) &&
+                (allowActivationMock || !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "ACTIVATION_MOCK")))
             .GroupBy(k => k.ProductId)
             .Select(g => new { ProductId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.ProductId, x => x.Count, ct);
 
+        var protectedCounts = await StockPriority.CountProtectedByProductAsync(db, ids, ct);
         var items = ids.Select(id =>
         {
-            var available = counts.GetValueOrDefault(id, 0);
+            var available = Math.Max(0, counts.GetValueOrDefault(id, 0) - protectedCounts.GetValueOrDefault(id, 0));
             return new
             {
                 productId = id,

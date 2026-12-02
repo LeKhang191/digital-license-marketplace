@@ -16,7 +16,7 @@ namespace LicenseVault.Api.Controllers;
 public sealed class LicensesController(
     ILicenseService licenses,
     ICatalogClient catalog,
-    LicenseDbContext db
+    LicenseDbContext db, IConfiguration config
 ) : ControllerBase
 {
     [HttpPost("import")]
@@ -159,6 +159,22 @@ public sealed class LicensesController(
             await licenses.GetProductLicensesAsync(id, ct));
     }
 
+    // Exact serial lookup is staff-only; it never returns key material or customer identity.
+    [HttpGet("serial/{serial}")]
+    public async Task<IActionResult> FindSerial(string serial, CancellationToken ct)
+    {
+        if (serial.Length != 36 || !serial.StartsWith("DLM-", StringComparison.OrdinalIgnoreCase) ||
+            !Guid.TryParseExact(serial[4..], "N", out _)) return BadRequest();
+        var normalized = serial.ToUpperInvariant();
+        var allowDemo = config["Kinguin:Mode"] == "Mock" &&
+            config.GetValue<bool>("Kinguin:DemoAutoImport");
+        var row = await db.LicenseKeys.AsNoTracking().Where(k => k.SerialNumber == normalized &&
+            (allowDemo || !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "MOCK_API")))
+            .Select(k => new { k.Id, k.SerialNumber, k.ProductId, k.Status, k.CreatedAtUtc, k.AssignedAtUtc })
+            .SingleOrDefaultAsync(ct);
+        return row is null ? NotFound() : Ok(row);
+    }
+
     [HttpPatch("{id:guid}/disable")]
     public async Task<IActionResult> Disable(
         Guid id,
@@ -213,17 +229,31 @@ public sealed class LicensesController(
 
         try
         {
-            if (!await catalog.ProductExistsAsync(
-                productId, ct))
+            var slug = await catalog.ProductSlugAsync(productId, ct);
+            if (slug is null && System.Net.Http.Headers.AuthenticationHeaderValue.TryParse(
+                Request.Headers.Authorization.ToString(), out var authorization) &&
+                authorization.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase))
+                slug = await catalog.EarlyInventorySlugAsync(productId, authorization.ToString(), ct);
+            if (slug is null)
             {
                 return NotFound(new
                 {
                     error = "Active product not found."
                 });
             }
+            var reserved = keys.Any(k => k?.Trim().StartsWith("DEMO-ACTIVATION-", StringComparison.OrdinalIgnoreCase) == true);
+            var demoProduct = slug.StartsWith("activation-demo-", StringComparison.Ordinal);
+            if (reserved || demoProduct)
+            {
+                if (!config.GetValue<bool>("Activation:EnableMock") || !demoProduct ||
+                    keys.Any(k => k?.Trim().StartsWith("DEMO-ACTIVATION-", StringComparison.Ordinal) != true) ||
+                    supplierId.HasValue || !string.IsNullOrWhiteSpace(supplierName) || unitCostVnd.HasValue)
+                    return BadRequest(new { error = "Kho mô phỏng chỉ nhận key kiểm thử riêng khi chế độ demo được bật." });
+                method = "ACTIVATION_MOCK";
+            }
         }
         catch (Exception ex) when (
-            ex is HttpRequestException ||
+            ex is HttpRequestException or System.Text.Json.JsonException ||
             (ex is OperationCanceledException &&
              !ct.IsCancellationRequested))
         {
@@ -250,7 +280,7 @@ public sealed class LicensesController(
         var owner = User.FindFirst("sub")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrWhiteSpace(owner) || owner.Length > 255) return Forbid();
         var batch = new LicenseImportBatch { Id = Guid.NewGuid(), ProductId = productId,
-            SupplierId = supplierId, SupplierName = "Unspecified (legacy import)",
+            SupplierId = supplierId, SupplierName = method == "ACTIVATION_MOCK" ? "Activation demo" : "Unspecified (legacy import)",
             Reference = string.IsNullOrWhiteSpace(reference) ? null : reference, UnitCostVnd = unitCostVnd,
             ImportedBy = owner, CreatedAtUtc = DateTime.UtcNow, Method = method };
         try { return Ok(await licenses.ImportAsync(productId, keys, ct, batch)); }

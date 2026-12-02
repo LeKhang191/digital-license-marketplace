@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const { isPreorderOpen } = require(process.argv[2]);
+const now=Date.parse('2026-12-01T12:00:00Z');
+const plan={opensAtUtc:'2026-12-01T10:00:00Z',deliveryAtUtc:'2026-12-01T15:00:00Z',quantityLimit:10,price:90000,reservationEnabled:true};
+assert.equal(isPreorderOpen(plan,now),true);
+assert.equal(isPreorderOpen(null,now),false);
+assert.equal(isPreorderOpen({...plan,reservationEnabled:false},now),false);
+assert.equal(isPreorderOpen(plan,Date.parse(plan.opensAtUtc)),true);
+assert.equal(isPreorderOpen(plan,Date.parse(plan.deliveryAtUtc)),false);
+assert.equal(isPreorderOpen(plan,Date.parse(plan.opensAtUtc)-1),false);
+assert.equal(isPreorderOpen({...plan,deliveryAtUtc:'invalid'},now),false);
+console.log('PASS: 7 preorder availability assertions');

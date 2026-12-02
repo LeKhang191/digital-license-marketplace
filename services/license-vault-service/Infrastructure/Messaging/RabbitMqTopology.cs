@@ -80,6 +80,12 @@ public static class RabbitMqTopology
             routingKey: EventRoutes.OrderPaid,
             cancellationToken: ct);
 
+        await channel.QueueBindAsync(
+            queue: OrderPaidQueue,
+            exchange: exchange,
+            routingKey: EventRoutes.PreorderStockRequested,
+            cancellationToken: ct);
+
         // Order Service queue
         await channel.QueueDeclareAsync(
             queue: OrderLicenseEventsQueue,

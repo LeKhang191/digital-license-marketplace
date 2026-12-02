@@ -1,10 +1,11 @@
+import { CustomerActivation } from "../components/LicenseActivation";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { listMyLicenses, revealMyLicense } from "../api/licenses";
 import { getProduct } from "../api/products";
 import type { CustomerLicense } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
-import { activationGuide, warrantyLabel } from "./warranty";
+import { activationGuide, activationLinks, warrantyLabel } from "./warranty";
 import { useLanguage } from "../i18n/LanguageContext";
 
 function LicenseCard({
@@ -25,6 +26,7 @@ function LicenseCard({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const confirmDialog = useRef<HTMLDialogElement>(null);
 
+  const links = activationLinks(item.warranty?.activationPlatform);
   const isRevealed = Boolean(revealedAt || item.isRevealed || key !== null);
 
   useEffect(() => {
@@ -91,8 +93,16 @@ function LicenseCard({
         </span>
       </div>
 
+      {item.serialNumber && <p>Mã serial: <code>{item.serialNumber}</code></p>}
       <p>{warrantyLabel(item.warranty)}</p>
-      <details><summary>Hướng dẫn kích hoạt</summary><p>{activationGuide(item.warranty?.activationPlatform)}</p></details>
+      <CustomerActivation key={item.id} id={item.id} policy={item.warranty?.licensePolicy} revealed={isRevealed}/>
+      <details open><summary>Hướng dẫn kích hoạt</summary><p>{activationGuide(item.warranty?.activationPlatform)}</p>
+        <div className="row">
+          {item.warranty?.storeUrl && <a className="btn btn-secondary" href={item.warranty.storeUrl} target="_blank" rel="noopener noreferrer">Xem game chính thức</a>}
+          {links.redeem && <a className="btn btn-secondary" href={links.redeem} target="_blank" rel="noopener noreferrer">Kích hoạt key</a>}
+        </div>
+        {links.client && <p><a href={links.client}>Mở ứng dụng Steam</a> nếu đã cài đặt. Nếu không truy cập được, dùng hướng dẫn thủ công bên trên.</p>}
+      </details>
       <p>
         <code style={{ overflowWrap: "anywhere" }}>
           {key ?? "•••••-•••••-•••••"}
@@ -297,7 +307,7 @@ export function MyLicensesPage() {
         {Array.from(groups.entries()).map(([id, group]) => {
           const first = group[0];
           const name = names[first.productId] ?? `Sản phẩm ${first.productId.slice(0, 8)}`;
-          return <details className="card purchase-license-group" key={`${username}-${id}`}>
+          return <details className="card purchase-license-group" open={orderId ? true : undefined} key={`${username}-${id}`}>
             <summary><span><strong>{name}</strong></span><span className="purchase-chevron" aria-hidden="true" /></summary>
             <div className="purchase-license-list">{group.map((item, index) => <LicenseCard key={item.id} item={item} name={name} index={index + 1} />)}</div>
           </details>;

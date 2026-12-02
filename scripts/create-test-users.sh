@@ -146,6 +146,12 @@ create_user \
     "Transaction" \
     "Auditor"
 
+create_user \
+    promotion_manager \
+    promotion_manager \
+    "Promotion" \
+    "Manager"
+
 echo ""
 echo "================================="
 echo " Marketplace Test Users"

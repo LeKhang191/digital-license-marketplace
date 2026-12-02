@@ -208,6 +208,51 @@ public sealed class RefundsController(
         return Accepted(RefundResponse(operation));
     }
 
+    [HttpPost("api/orders/{id:guid}/cancel-preorder")]
+    [Authorize(Policy = "CustomerOnly")]
+    public async Task<IActionResult> CancelPaidPreorder(Guid id, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(UserId)) return Unauthorized();
+        if (!await db.Orders.AnyAsync(x => x.Id == id && x.KeycloakUserId == UserId, ct))
+            return NotFound();
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var existing = await LockOperationAsync(id, ct);
+        // Same outbox -> order lock order as publisher and delay controller.
+        var messages = await db.OutboxMessages.FromSqlInterpolated($"""
+            SELECT * FROM outbox_messages WHERE "AggregateId" = {id}
+              AND "RoutingKey" IN ({EventRoutes.OrderPaid}, {EventRoutes.PreorderStockRequested})
+              ORDER BY "RoutingKey" FOR UPDATE
+            """).ToListAsync(ct);
+        var fulfillmentMessage = messages.SingleOrDefault(x => x.RoutingKey == EventRoutes.OrderPaid);
+        var order = await LockOrderAsync(id, ct);
+        if (order is null || order.KeycloakUserId != UserId) return NotFound();
+        existing ??= await db.RefundOperations.AsNoTracking().SingleOrDefaultAsync(x => x.OrderId == id, ct);
+        if (existing is not null)
+            return existing.Mode == "PREORDER_CANCEL" ? Ok(RefundResponse(existing))
+                : Conflict(new { code = "REFUND_ALREADY_REQUESTED" });
+
+        var now = DateTime.UtcNow;
+        if (order.Status != OrderStatus.Paid || order.PaymentMethod != "WALLET" ||
+            order.PaidAtUtc is null || string.IsNullOrWhiteSpace(order.PaymentRef) ||
+            order.PreorderDeliveryAtUtc is not { } delivery || delivery <= now ||
+            order.PaidEventSentAtUtc is not null || fulfillmentMessage is null ||
+            fulfillmentMessage.PublishedAtUtc is not null || fulfillmentMessage.CanceledAtUtc is not null ||
+            fulfillmentMessage.RetryCount != 0 || fulfillmentMessage.NextRetryAtUtc <= now ||
+            await db.FulfillmentResults.AnyAsync(x => x.OrderId == id, ct))
+            return Conflict(new { code = "PREORDER_NOT_CANCELABLE", error = "Chỉ có thể hủy đơn đặt trước chưa đến hạn giao." });
+
+        // Stop future delivery in the same transaction as creation of the durable refund.
+        foreach (var message in messages.Where(x => x.PublishedAtUtc is null)) message.CanceledAtUtc = now;
+        order.Status = OrderStatus.Refunding;
+        var operation = new RefundOperation();
+        Initialize(operation, order, "PREORDER_CANCEL", "Customer canceled before scheduled delivery", UserId!, null);
+        db.RefundOperations.Add(operation);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Accepted(RefundResponse(operation));
+    }
+
     [HttpGet("api/orders/{id:guid}/refund")]
     [Authorize(Policy = "CustomerOnly")]
     public async Task<IActionResult> GetRefund(

@@ -33,7 +33,8 @@ public sealed record LicenseInventoryResponse(
     int Assigned,
     int Disabled,
     decimal AvailableKnownCostVnd = 0,
-    int AvailableKnownCostKeys = 0
+    int AvailableKnownCostKeys = 0,
+    int Reserved = 0
 );
 
 public sealed record LicenseKeyResponse(
@@ -45,5 +46,6 @@ public sealed record LicenseKeyResponse(
     Guid? ImportBatchId = null,
     string? SupplierName = null,
     string? ImportReference = null,
-    decimal? UnitCostVnd = null
+    decimal? UnitCostVnd = null,
+    string? SerialNumber = null
 );

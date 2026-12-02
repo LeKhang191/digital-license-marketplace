@@ -5,7 +5,7 @@ import type { Product } from "../api/types";
 import { ProductCard } from "../components/ProductCard";
 import { RefreshButton } from "../components/RefreshButton";
 import { useLanguage } from "../i18n/LanguageContext";
-import { filterProducts, pageNumbers, readPrice, PAGE_SIZE, SORT_OPTIONS, type StoreSort } from "./storefrontFilters";
+import { gameGenres, filterProducts, pageNumbers, readPrice, PAGE_SIZE, SORT_OPTIONS, type StoreSort } from "./storefrontFilters";
 
 export function HomePage() {
   const { t } = useLanguage();
@@ -57,7 +57,7 @@ export function HomePage() {
     return () => controller.abort();
   }, [retry]);
 
-  const genres = useMemo(() => [...new Set((products ?? []).flatMap(p => p.steam?.genres ?? []))].filter(Boolean).sort((a,b) => a.localeCompare(b, "vi")), [products]);
+  const genres = useMemo(() => [...new Set((products ?? []).flatMap(gameGenres))].filter(Boolean).sort((a,b) => a.localeCompare(b, "vi")), [products]);
   const filtered = useMemo(() => filterProducts(products ?? [], { search, category, genre, min, max, sort }), [products, search, category, genre, min, max, sort]);
   const lastPage = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const page = Math.min(lastPage, Math.max(1, Math.trunc(requestedPage)));

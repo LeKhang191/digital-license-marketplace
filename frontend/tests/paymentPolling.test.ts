@@ -8,14 +8,14 @@ import {
 } from "../src/pages/paymentPolling.ts";
 
 test("trạng thái cuối thì dừng poll", () => {
-  for (const s of ["COMPLETED", "REFUNDED", "CANCELED"] as const) {
+  for (const s of ["COMPLETED", "REFUNDED", "CANCELED", "PREORDER_PAID", "PREORDER_EXPIRED"] as const) {
     assert.equal(isFinalStatus(s), true);
     assert.equal(nextPollDelayMs(s, 1), null);
   }
 });
 
 test("PENDING / PAID / REFUNDING tiếp tục poll theo chu kỳ", () => {
-  for (const s of ["PENDING", "PAID", "REFUNDING"] as const) {
+  for (const s of ["PENDING", "PAID", "REFUNDING", "PREORDER_PAYING"] as const) {
     assert.equal(isFinalStatus(s), false);
     assert.equal(nextPollDelayMs(s, 1), POLL_INTERVAL_MS);
   }

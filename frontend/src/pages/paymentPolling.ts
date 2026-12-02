@@ -5,6 +5,9 @@ export const POLL_INTERVAL_MS = 2000;
 export const MAX_POLL_ATTEMPTS = 30;
 
 const FINAL: ReadonlySet<OrderStatus> = new Set([
+  // PREORDER_PAID is final for payment polling, not for delivery.
+  "PREORDER_PAID",
+  "PREORDER_EXPIRED",
   "COMPLETED",
   "REFUNDED",
   "CANCELED",

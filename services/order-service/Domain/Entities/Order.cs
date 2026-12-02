@@ -14,7 +14,15 @@ public sealed class Order
 
     public decimal TotalAmount { get; set; }
 
+    // Optional inclusive demo tax snapshot; null means not configured, not zero tax.
+    public decimal? TaxRatePercent { get; set; }
+    public decimal? TaxAmount { get; set; }
+
     public string Status { get; set; } = OrderStatus.Pending;
+
+    public DateTime? PreorderDeliveryAtUtc { get; set; }
+
+    public DateTime? ReservationExpiresAtUtc { get; set; }
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 

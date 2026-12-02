@@ -8,6 +8,8 @@ public sealed class LicenseDbContext(
     DbContextOptions<LicenseDbContext> options
 ) : DbContext(options)
 {
+    public DbSet<ManagedActivation> ManagedActivations => Set<ManagedActivation>();
+
     public DbSet<LicenseKey> LicenseKeys => Set<LicenseKey>();
 
     public DbSet<LicenseRefundGuard> LicenseRefundGuards =>
@@ -25,6 +27,16 @@ public sealed class LicenseDbContext(
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        var activation = modelBuilder.Entity<ManagedActivation>();
+        activation.ToTable("managed_activations", table => table.HasCheckConstraint(
+            "CK_managed_activation_limits", "\"ActivationLimit\" BETWEEN 1 AND 100 AND \"DeviceLimit\" BETWEEN 1 AND 10 AND \"DeviceLimit\" <= \"ActivationLimit\" AND \"ActivationCount\" BETWEEN 0 AND \"ActivationLimit\""));
+        activation.HasKey(x => x.LicenseId);
+        activation.Property(x => x.LicenseId).ValueGeneratedNever();
+        activation.Property(x => x.CustomerId).HasMaxLength(255).IsRequired();
+        activation.Property(x => x.ConfiguredBy).HasMaxLength(255).IsRequired();
+        activation.Property(x => x.EventsJson).HasColumnType("jsonb").IsRequired();
+        activation.HasOne<LicenseKey>().WithOne().HasForeignKey<ManagedActivation>(x => x.LicenseId).OnDelete(DeleteBehavior.Restrict);
 
         var mock = modelBuilder.Entity<KinguinMockOrder>();
         mock.ToTable("kinguin_mock_orders");
@@ -48,7 +60,7 @@ public sealed class LicenseDbContext(
 
             table.HasCheckConstraint(
                 "CK_license_refund_guard_mode",
-                "\"Mode\" IN ('UNREVEALED', 'OUT_OF_STOCK', 'VERIFIED_DEFECT')");
+                "\"Mode\" IN ('UNREVEALED', 'OUT_OF_STOCK', 'VERIFIED_DEFECT', 'PREORDER_CANCEL')");
         });
 
         guard.HasKey(x => x.OrderId);
@@ -177,7 +189,7 @@ public sealed class LicenseDbContext(
         {
             table.HasCheckConstraint(
                 "CK_license_keys_Status",
-                "\"Status\" IN ('AVAILABLE', 'ASSIGNED', 'DISABLED')"
+                "\"Status\" IN ('AVAILABLE', 'ASSIGNED', 'DISABLED', 'RESERVED')"
             );
         });
 
@@ -185,6 +197,10 @@ public sealed class LicenseDbContext(
 
         entity.Property(x => x.ProductId)
             .IsRequired();
+
+        entity.Property(x => x.SerialNumber).IsRequired().HasColumnType("text")
+            .HasDefaultValueSql("'DLM-' || upper(replace(gen_random_uuid()::text, '-', ''))");
+        entity.HasIndex(x => x.SerialNumber).IsUnique();
 
         entity.Property(x => x.EncryptedKey)
             .HasColumnType("text")

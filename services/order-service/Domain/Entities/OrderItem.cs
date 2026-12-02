@@ -10,7 +10,12 @@ public sealed class OrderItem
     public Guid ProductId { get; set; }
 
     public int? WarrantyDays { get; set; }
+    public string? StoreUrl { get; set; }
+    public string? ActivationCountry { get; set; }
+    public string? RegionPolicyJson { get; set; }
+    public string? LicensePolicyJson { get; set; }
     public string? ActivationPlatform { get; set; }
+    public string? PromotionSnapshotJson { get; set; }
     public decimal Price { get; set; }
 
     public Order? Order { get; set; }

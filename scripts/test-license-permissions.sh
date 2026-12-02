@@ -388,7 +388,7 @@ check "License API does not expose secret fields" \
       (keys | sort) ==
       (["id", "productId", "status",
         "createdAtUtc", "assignedAtUtc", "importBatchId",
-        "supplierName", "importReference", "unitCostVnd"] | sort))'
+        "supplierName", "importReference", "unitCostVnd", "serialNumber"] | sort))'
 
 LICENSE_ID=$(jq -r \
     --argjson before "$INITIAL_IDS" \

@@ -112,6 +112,13 @@ public sealed class RefundOrchestrator(
 
                     var eligible = operation.Mode switch
                     {
+                        "PREORDER_CANCEL" =>
+                            order.Status == OrderStatus.Refunding &&
+                            order.PreorderDeliveryAtUtc.HasValue && fulfillment is null &&
+                            await db.OutboxMessages.AnyAsync(x => x.AggregateId == order.Id &&
+                                x.RoutingKey == EventRoutes.OrderPaid && x.CanceledAtUtc != null &&
+                                x.PublishedAtUtc == null, ct),
+
                         "OUT_OF_STOCK" =>
                             order.Status == OrderStatus.Paid &&
                             fulfillment?.Status == "OUT_OF_STOCK",
@@ -135,7 +142,7 @@ public sealed class RefundOrchestrator(
                     if (result is null)
                     {
                         if (error is not null &&
-                            Rejections.Contains(error))
+                            Rejections.Contains(error) && operation.Mode != "PREORDER_CANCEL")
                         {
                             Advance(operation, "REJECTED");
                             operation.LastError = error;

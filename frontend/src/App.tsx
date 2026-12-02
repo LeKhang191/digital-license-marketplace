@@ -10,6 +10,7 @@ import { RoleGuard } from "./auth/RoleGuard";
 import { Roles } from "./auth/roles";
 
 import { PoliciesPage, PolicyFooter } from "./pages/PoliciesPage";
+import { PromotionsPage } from "./pages/PromotionsPage";
 import { HomePage } from "./pages/HomePage";
 import { ProductPage } from "./pages/ProductPage";
 import { CartPage } from "./pages/CartPage";
@@ -91,6 +92,8 @@ export default function App() {
             </RoleGuard>
           }
         />
+
+        <Route path="/promotions" element={<RoleGuard allowedRoles={[Roles.PROMOTION_MANAGER]}><PromotionsPage /></RoleGuard>} />
 
         {/* License Coordinator routes */}
 

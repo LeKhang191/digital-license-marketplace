@@ -35,7 +35,7 @@ builder.Services.AddHttpClient<
         catalogUrl.TrimEnd('/') + "/");
 
     client.Timeout = TimeSpan.FromSeconds(5);
-});
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 // Supplier quotes only; no purchase or fulfillment capability.
 builder.Services.AddHttpClient<KinguinCatalog>(client =>
@@ -117,6 +117,7 @@ builder.Services.AddHostedService<OrderPaidConsumer>();
 builder.Services.AddSingleton<RabbitMqPublisher>();
 
 builder.Services.AddHostedService<AllocationOutboxWorker>();
+builder.Services.AddHostedService<WaitingStockWorker>();
 builder.Services.AddHostedService<KinguinMockWorkflowWorker>();
 
 var app = builder.Build();

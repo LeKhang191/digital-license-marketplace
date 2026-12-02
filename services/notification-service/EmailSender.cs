@@ -62,6 +62,21 @@ public sealed class EmailSender(IConfiguration config)
                 Cảm ơn bạn đã mua hàng!
                 """;
         }
+        else if (notification.Type == "DELAYED")
+        {
+            message.Subject = "Cập nhật lịch giao đơn đặt trước";
+            message.Body = $"""
+                Xin chào,
+
+                Thời gian giao đơn đặt trước của bạn đã thay đổi.
+                Mã đơn hàng: {notification.OrderId}
+                Lịch giao cập nhật: {notification.Detail}
+                Giá đã thanh toán không thay đổi. Bạn có thể xem lịch giao hiện tại
+                và yêu cầu hủy trước khi bắt đầu giao key trong lịch sử mua hàng.
+
+                Digital License Marketplace
+                """;
+        }
         else if (notification.Type == "REFUNDED")
         {
             message.Subject =

@@ -8,7 +8,8 @@ public sealed record PaymentSessionRequest(
     string CustomerId,
     decimal Amount,
     DateTime OrderCreatedAtUtc,
-    string ClientIp);
+    string ClientIp,
+    DateTime? PaymentDeadlineUtc = null);
 
 public sealed record PaymentSessionResponse(
     Guid PaymentId,
@@ -22,7 +23,8 @@ public sealed record WalletPaymentResponse(
     Guid PaymentId,
     Guid OrderId,
     string PaymentRef,
-    string Status);
+    string Status,
+    DateTime? PaidAtUtc = null);
 
 public sealed class PaymentClient(HttpClient http)
 {

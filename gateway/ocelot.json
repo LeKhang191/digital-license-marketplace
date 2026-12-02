@@ -1,6 +1,69 @@
 {
   "Routes": [
     {
+      "DownstreamPathTemplate": "/api/licenses/promotion-stock",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "license-vault", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/licenses/promotion-stock",
+      "UpstreamHttpMethod": ["POST"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/promotions/effective-preview/{productId}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/promotions/effective-preview/{productId}",
+      "UpstreamHttpMethod": ["GET"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/promotions/{id}/schedule",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/promotions/{id}/schedule",
+      "UpstreamHttpMethod": ["POST"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/promotions/{id}/stop",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/promotions/{id}/stop",
+      "UpstreamHttpMethod": ["POST"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/promotions/{id}/clone",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/promotions/{id}/clone",
+      "UpstreamHttpMethod": ["POST"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/promotions/{id}/history",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/promotions/{id}/history",
+      "UpstreamHttpMethod": ["GET"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/promotions/{id}/preview",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/promotions/{id}/preview",
+      "UpstreamHttpMethod": ["GET"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/promotions",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/promotions",
+      "UpstreamHttpMethod": ["GET", "POST"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/promotions/{id}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/promotions/{id}",
+      "UpstreamHttpMethod": ["PUT"]
+    },
+    {
       "DownstreamPathTemplate": "/api/transactions",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [{ "Host": "order", "Port": 8080 }],
@@ -191,6 +254,41 @@
         "GET"
       ],
       "Priority": 1
+    },
+    {
+      "DownstreamPathTemplate": "/api/preorders/product/{productId}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "order", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/preorders/product/{productId}",
+      "UpstreamHttpMethod": ["GET"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/preorders/{id}/delay",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "order", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/preorders/{id}/delay",
+      "UpstreamHttpMethod": ["POST"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/preorders/{id}/delivery-history",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "order", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/preorders/{id}/delivery-history",
+      "UpstreamHttpMethod": ["GET"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/orders/{id}/cancel-preorder",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "order", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/orders/{id}/cancel-preorder",
+      "UpstreamHttpMethod": ["POST"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/orders/{id}/cancel-reservation",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "order", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/orders/{id}/cancel-reservation",
+      "UpstreamHttpMethod": ["POST"]
     },
     {
       "DownstreamPathTemplate": "/api/orders/{id}/pay",

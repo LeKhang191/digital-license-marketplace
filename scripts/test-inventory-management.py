@@ -22,6 +22,8 @@ def main():
     check('Inventory available', code == 200 and isinstance(rows, list) and len(rows) > 0)
     demo = env('Kinguin__Mode') == 'Mock' and env('Kinguin__DemoAutoImport').lower() == 'true'
     condition = 'TRUE' if demo else '''(b."Method" IS DISTINCT FROM 'MOCK_API')'''
+    if env("Activation__EnableMock").lower() != "true":
+        condition += ''' AND (k."Status" <> 'AVAILABLE' OR b."Method" IS DISTINCT FROM 'ACTIVATION_MOCK')'''
     # Compare all available keys in the database, not just the 1,000-row detail view.
     raw = sql(f'''SELECT COALESCE(sum(b."UnitCostVnd") FILTER (WHERE k."Status"='AVAILABLE'),0), count(b."UnitCostVnd") FILTER (WHERE k."Status"='AVAILABLE'), count(*) FILTER (WHERE k."Status"='AVAILABLE') FROM license_keys k LEFT JOIN license_import_batches b ON k."ImportBatchId"=b."Id" WHERE {condition};''')
     cost, known, available = raw.split('|')

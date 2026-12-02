@@ -5,6 +5,8 @@ public sealed class LicenseKey
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
+    public string SerialNumber { get; private set; } = null!;
+
     public Guid ProductId { get; set; }
 
     public Guid? ImportBatchId { get; set; }

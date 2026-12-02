@@ -159,9 +159,27 @@ public sealed class NotificationConsumer(
         bool verified;
         string type;
         string? detail = null;
+        Guid? eventId = null;
 
         switch (route)
         {
+            case EventRoutes.OrderDeliveryDelayed:
+            {
+                var evt = JsonSerializer.Deserialize<OrderDeliveryDelayedEvent>(body, Json)
+                    ?? throw new InvalidDataException();
+                if (evt.ChangeId == Guid.Empty || evt.DeliveryAtUtc.Kind != DateTimeKind.Utc)
+                    throw new InvalidDataException("Invalid delivery revision");
+                orderId = evt.OrderId;
+                customerId = evt.KeycloakUserId;
+                email = evt.CustomerEmail;
+                amount = evt.Amount;
+                verified = evt.CustomerEmailVerified;
+                type = "DELAYED";
+                eventId = evt.ChangeId;
+                detail = evt.DeliveryAtUtc.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
+                break;
+            }
+
             case EventRoutes.OrderCompleted:
             {
                 var evt =
@@ -252,7 +270,7 @@ public sealed class NotificationConsumer(
             : "";
 
         var now = DateTime.UtcNow;
-        var id = Guid.NewGuid();
+        var id = eventId ?? Guid.NewGuid();
 
         await using var scope =
             scopes.CreateAsyncScope();
@@ -275,7 +293,7 @@ public sealed class NotificationConsumer(
                     {status}, {now}, {now},
                     NULLIF({reason}, ''), {detail}
                 )
-                ON CONFLICT ("OrderId", "Type")
+                ON CONFLICT
                 DO NOTHING
                 """,
                 ct);
@@ -331,6 +349,7 @@ public sealed class NotificationConsumer(
         foreach (var route in new[]
         {
             EventRoutes.OrderCompleted,
+            EventRoutes.OrderDeliveryDelayed,
             EventRoutes.OrderRefunded,
             EventRoutes.RefundRejected
         })

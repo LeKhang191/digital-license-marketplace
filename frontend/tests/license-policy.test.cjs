@@ -1,0 +1,21 @@
+const assert = require('node:assert/strict');
+const {policyRows, policyLabel, activationStatusLabel} = require(process.argv[2]);
+let count = 0;
+function check(actual, expected) { assert.deepEqual(actual, expected); count++; }
+check(policyRows(null), []);
+check(policyRows({licenseType:'UNKNOWN', activationModel:'UNKNOWN'}), []);
+check(policyRows({licenseType:'PERPETUAL', activationModel:'ACCOUNT_BOUND', redeemLimit:1, deviceTransferPolicy:'ACCOUNT_LOGIN'}), [['Loại bản quyền','Không giới hạn thời hạn'], ['Hình thức kích hoạt','Theo tài khoản'], ['Đổi thiết bị','Đăng nhập cùng tài khoản'], ['Số lần nhận bản quyền','1']]);
+check(policyRows({activationLimit:5, deviceLimit:2}), [['Giới hạn kích hoạt','5'], ['Giới hạn thiết bị','2']]);
+check(policyRows({activationLimit:null, deviceLimit:null, redeemLimit:null}), []);
+check(policyLabel('deviceTransferPolicy','NOT_ALLOWED'), 'Không hỗ trợ chuyển thiết bị');
+check(policyLabel('accountTransferPolicy','ALLOWED'), 'Được chuyển theo chính sách');
+check(policyLabel('licenseType','SUBSCRIPTION'), 'Thuê bao');
+check(policyLabel('activationModel','MULTI_DEVICE'), 'Nhiều thiết bị');
+check(policyLabel('licenseType','invalid'), 'Chưa xác minh');
+check(activationStatusLabel('UNKNOWN'), 'Chưa xác minh');
+check(activationStatusLabel('ACTIVE'), 'Đang hoạt động');
+check(activationStatusLabel('INACTIVE'), 'Chưa kích hoạt');
+check(activationStatusLabel('EXPIRED'), 'Hết hạn');
+check(activationStatusLabel('REVOKED'), 'Đã vô hiệu hóa');
+check(activationStatusLabel('bad'), 'Chưa xác minh');
+console.log(`PASS: ${count} license policy and activation labels assertions`);

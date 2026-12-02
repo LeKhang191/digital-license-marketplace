@@ -29,6 +29,7 @@ public sealed class SupportController(
         !User.IsInRole("catalog_manager") &&
         !User.IsInRole("license_coordinator") &&
         !User.IsInRole("transaction_auditor") &&
+        !User.IsInRole("promotion_manager") &&
         !User.IsInRole("admin");
 
     private bool IsStaff =>

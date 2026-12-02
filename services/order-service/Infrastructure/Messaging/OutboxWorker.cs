@@ -41,7 +41,12 @@ public sealed class OutboxWorker(
                 SELECT *
                 FROM outbox_messages
                 WHERE "PublishedAtUtc" IS NULL
+                  AND "CanceledAtUtc" IS NULL
                   AND "NextRetryAtUtc" <= {now}
+                  AND NOT EXISTS (SELECT 1 FROM orders o
+                      WHERE o."Id" = outbox_messages."AggregateId"
+                        AND outbox_messages."RoutingKey" = {EventRoutes.OrderPaid}
+                        AND o."PreorderDeliveryAtUtc" > {now})
                 ORDER BY "CreatedAtUtc", "Id"
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED
@@ -134,6 +139,7 @@ public sealed class OutboxWorker(
         switch (message.RoutingKey)
         {
             case EventRoutes.OrderPaid:
+            case EventRoutes.PreorderStockRequested:
             {
                 var evt =
                     JsonSerializer.Deserialize<OrderPaidEvent>(
@@ -147,6 +153,14 @@ public sealed class OutboxWorker(
                     evt,
                     ct);
 
+                break;
+            }
+
+            case EventRoutes.OrderDeliveryDelayed:
+            {
+                var evt = JsonSerializer.Deserialize<OrderDeliveryDelayedEvent>(message.Payload, Json)
+                    ?? throw new InvalidOperationException("Invalid delay payload");
+                await publisher.PublishAsync(message.RoutingKey, evt, ct);
                 break;
             }
 

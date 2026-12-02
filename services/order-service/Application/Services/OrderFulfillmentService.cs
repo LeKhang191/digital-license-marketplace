@@ -136,6 +136,9 @@ public sealed class OrderFulfillmentService(
                 "Order not found.");
         }
 
+        if (order.PreorderDeliveryAtUtc > DateTime.UtcNow)
+            throw new InvalidDataException("Preorder delivery is not due.");
+
         validate(order);
 
         var previous = await db.FulfillmentResults

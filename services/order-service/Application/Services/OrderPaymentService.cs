@@ -7,7 +7,7 @@ using OrderService.Infrastructure.Persistence;
 namespace OrderService.Application.Services;
 
 public sealed class OrderPaymentService(
-    OrderDbContext db)
+    OrderDbContext db, IConfiguration configuration)
 {
     private static readonly JsonSerializerOptions Json =
         new(JsonSerializerDefaults.Web);
@@ -77,8 +77,12 @@ public sealed class OrderPaymentService(
             return;
         }
 
-        if (order.Status != OrderStatus.Pending &&
-            order.Status != OrderStatus.Canceled)
+        if (order.PreorderDeliveryAtUtc.HasValue &&
+            (order.Status != OrderStatus.PreorderPaying || method != "WALLET" ||
+             order.ReservationExpiresAtUtc is not { } expiry || evt.PaidAtUtc >= expiry))
+            throw new InvalidDataException("Invalid preorder payment intent");
+        if (!order.PreorderDeliveryAtUtc.HasValue &&
+            order.Status != OrderStatus.Pending && order.Status != OrderStatus.Canceled)
             throw new InvalidDataException(
                 "Unexpected order status");
 
@@ -103,7 +107,19 @@ public sealed class OrderPaymentService(
             order.Items.Select(i =>
                 new OrderItemRef(i.Id, i.ProductId))
                 .ToList(),
-            evt.PaidAtUtc);
+            evt.PaidAtUtc,
+            order.PreorderDeliveryAtUtc.HasValue && configuration.GetValue<bool>("Preorder:EnableStockWait"),
+            order.PreorderDeliveryAtUtc.HasValue && configuration.GetValue<bool>("Preorder:EnableStockReservation"));
+
+        if (paidEvent.ReserveStock)
+            db.OutboxMessages.Add(new OutboxMessage
+            {
+                AggregateId = order.Id,
+                RoutingKey = EventRoutes.PreorderStockRequested,
+                Payload = JsonSerializer.Serialize(paidEvent, Json),
+                CreatedAtUtc = DateTime.UtcNow,
+                NextRetryAtUtc = DateTime.UtcNow
+            });
 
         db.OutboxMessages.Add(new OutboxMessage
         {
@@ -112,7 +128,8 @@ public sealed class OrderPaymentService(
             Payload = JsonSerializer.Serialize(
                 paidEvent, Json),
             CreatedAtUtc = DateTime.UtcNow,
-            NextRetryAtUtc = DateTime.UtcNow
+            NextRetryAtUtc = order.PreorderDeliveryAtUtc is { } delivery && delivery > DateTime.UtcNow
+                ? delivery : DateTime.UtcNow
         });
 
         await db.SaveChangesAsync(ct);

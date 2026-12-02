@@ -50,7 +50,7 @@ public sealed class NotificationDbContext(
         {
             x.OrderId,
             x.Type
-        }).IsUnique();
+        }).IsUnique().HasFilter("\"Type\" <> 'DELAYED'");
 
         entity.HasIndex(x => new
         {

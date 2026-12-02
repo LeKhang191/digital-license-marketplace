@@ -19,6 +19,16 @@ public sealed class CatalogClient(
         return (await response.Content.ReadFromJsonAsync<ProductIdentity>(cancellationToken: ct))?.Slug;
     }
 
+    public async Task<string?> EarlyInventorySlugAsync(Guid productId, string authorization, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"api/products/{productId}/early-inventory");
+        request.Headers.Authorization = System.Net.Http.Headers.AuthenticationHeaderValue.Parse(authorization);
+        using var response = await http.SendAsync(request, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<ProductIdentity>(cancellationToken: ct))?.Slug;
+    }
+
     public async Task<bool> ProductExistsAsync(
         Guid productId,
         CancellationToken ct)

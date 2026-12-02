@@ -251,7 +251,10 @@ public sealed class LicenseReplacementController(
         }
 
         var allowDemo = config["Kinguin:Mode"] == "Mock" && config.GetValue<bool>("Kinguin:DemoAutoImport");
-        // Find a replacement for the exact same product.
+        var allowActivationMock = config.GetValue<bool>("Activation:EnableMock");
+        await StockPriority.LockAsync(db, productId, ct);
+        var protectedCount = await StockPriority.CountProtectedAsync(db, productId, ct);
+        // Find a replacement for the exact same product without consuming paid preorder claims.
         var available = await db.LicenseKeys
             .FromSqlInterpolated(
                 $"""
@@ -260,11 +263,12 @@ public sealed class LicenseReplacementController(
                 WHERE "ProductId" = {productId}
                   AND "Status" = {LicenseStatus.Available}
                   AND ({allowDemo} OR NOT EXISTS (SELECT 1 FROM license_import_batches b WHERE b."Id" = license_keys."ImportBatchId" AND b."Method" = 'MOCK_API'))
+                      AND ({allowActivationMock} OR NOT EXISTS (SELECT 1 FROM license_import_batches b WHERE b."Id" = license_keys."ImportBatchId" AND b."Method" = 'ACTIVATION_MOCK'))
                   AND "OrderId" IS NULL
                   AND "OrderItemId" IS NULL
                   AND "CustomerId" IS NULL
                 ORDER BY "CreatedAtUtc", "Id"
-                LIMIT 1
+                LIMIT 1 OFFSET {protectedCount}
                 FOR UPDATE
                 """)
             .ToListAsync(ct);

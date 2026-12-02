@@ -30,7 +30,7 @@ function ControllerIcon() {
 }
 
 export function Navbar() {
-  const { ready, authenticated, username, isCustomer, isCatalogManager, isLicenseCoordinator, isTransactionAuditor, isStaff, isAdmin, login, logout } = useAuth();
+  const { ready, authenticated, username, isCustomer, isCatalogManager, isLicenseCoordinator, isTransactionAuditor, isPromotionManager, isStaff, isAdmin, login, logout } = useAuth();
   const { totalCount } = useCart();
   const { t } = useLanguage();
   const [params] = useSearchParams();
@@ -138,7 +138,8 @@ export function Navbar() {
         ]
       : []),
     ...(isTransactionAuditor ? [["/transactions", t("Giao dịch", "Transactions")] as [string, string]] : []),
-    ...(isStaff ? [["/support", t("Hỗ trợ", "Support")] as [string, string]] : []),
+    ...(isPromotionManager ? [["/promotions", t("Khuyến mãi", "Promotions")] as [string, string]] : []),
+    ...((isCatalogManager || isLicenseCoordinator || isTransactionAuditor) ? [["/support", t("Hỗ trợ", "Support")] as [string, string]] : []),
   ];
 
   const tab = location.pathname === "/" ? params.get("category") ?? "" : null;

@@ -11,7 +11,8 @@ public sealed record PaymentSessionRequest(
     string CustomerId,
     decimal Amount,
     DateTime OrderCreatedAtUtc,
-    string ClientIp);
+    string ClientIp,
+    DateTime? PaymentDeadlineUtc = null);
 
 public sealed record PaymentSessionResponse(
     Guid PaymentId,

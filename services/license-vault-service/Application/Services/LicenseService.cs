@@ -123,8 +123,11 @@ public sealed class LicenseService(
         GetInventoryAsync(CancellationToken ct)
     {
         var allowDemo = config["Kinguin:Mode"] == "Mock" && config.GetValue<bool>("Kinguin:DemoAutoImport");
+        var allowActivationMock = config.GetValue<bool>("Activation:EnableMock");
         var keys = db.LicenseKeys.AsNoTracking()
-            .Where(k => allowDemo || !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "MOCK_API"));
+            .Where(k => allowDemo || !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "MOCK_API"))
+            .Where(k => allowActivationMock || k.Status != LicenseStatus.Available ||
+                !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "ACTIVATION_MOCK"));
         return await (from key in keys
             join batch in db.Set<LicenseImportBatch>() on key.ImportBatchId equals (Guid?)batch.Id into batches
             from batch in batches.DefaultIfEmpty()
@@ -134,21 +137,25 @@ public sealed class LicenseService(
                 g.Count(x => x.Status == LicenseStatus.Assigned),
                 g.Count(x => x.Status == LicenseStatus.Disabled),
                 g.Sum(x => x.Status == LicenseStatus.Available ? x.Cost ?? 0m : 0m),
-                g.Count(x => x.Status == LicenseStatus.Available && x.Cost.HasValue)))
+                g.Count(x => x.Status == LicenseStatus.Available && x.Cost.HasValue),
+                g.Count(x => x.Status == LicenseStatus.Reserved)))
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<LicenseKeyResponse>> GetProductLicensesAsync(Guid productId, CancellationToken ct)
     {
         var allowDemo = config["Kinguin:Mode"] == "Mock" && config.GetValue<bool>("Kinguin:DemoAutoImport");
+        var allowActivationMock = config.GetValue<bool>("Activation:EnableMock");
         var keys = db.LicenseKeys.AsNoTracking().Where(k => k.ProductId == productId)
-            .Where(k => allowDemo || !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "MOCK_API"));
+            .Where(k => allowDemo || !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "MOCK_API"))
+            .Where(k => allowActivationMock || k.Status != LicenseStatus.Available ||
+                !db.Set<LicenseImportBatch>().Any(b => b.Id == k.ImportBatchId && b.Method == "ACTIVATION_MOCK"));
         return await (from key in keys
             join batch in db.Set<LicenseImportBatch>() on key.ImportBatchId equals (Guid?)batch.Id into batches
             from batch in batches.DefaultIfEmpty()
             orderby key.CreatedAtUtc descending, key.Id
             select new LicenseKeyResponse(key.Id, key.ProductId, key.Status, key.CreatedAtUtc,
-                key.AssignedAtUtc, key.ImportBatchId, batch.SupplierName, batch.Reference, batch.UnitCostVnd))
+                key.AssignedAtUtc, key.ImportBatchId, batch.SupplierName, batch.Reference, batch.UnitCostVnd, key.SerialNumber))
             .Take(1000).ToListAsync(ct);
     }
 

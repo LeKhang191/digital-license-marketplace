@@ -22,6 +22,7 @@ public sealed class CatalogDbContext(
         product.HasOne<ProductFamily>().WithMany().HasForeignKey(p => p.ProductFamilyId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        product.HasOne<Product>().WithMany().HasForeignKey(p => p.BaseGameId).OnDelete(DeleteBehavior.Restrict);
         product.ToTable("products");
         product.HasKey(p => p.Id);
         product.HasIndex(p => p.Slug).IsUnique();

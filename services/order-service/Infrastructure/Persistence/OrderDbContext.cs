@@ -35,7 +35,7 @@ public sealed class OrderDbContext(
 
             table.HasCheckConstraint(
                 "CK_refund_operations_mode",
-                "\"Mode\" IN ('UNREVEALED', 'OUT_OF_STOCK', 'VERIFIED_DEFECT')");
+                "\"Mode\" IN ('UNREVEALED', 'OUT_OF_STOCK', 'VERIFIED_DEFECT', 'PREORDER_CANCEL')");
         });
 
         refund.HasKey(x => x.OrderId);
@@ -127,6 +127,8 @@ public sealed class OrderDbContext(
 
         order.Property(o => o.TotalAmount)
             .HasPrecision(12, 2);
+        order.Property(o => o.TaxRatePercent).HasPrecision(5, 2);
+        order.Property(o => o.TaxAmount).HasPrecision(12, 2);
 
         order.Property(o => o.PaymentRef)
             .HasMaxLength(64);

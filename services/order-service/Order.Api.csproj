@@ -48,4 +48,10 @@
   <ItemGroup>
     <Compile Include="../../shared/Infrastructure/Monitoring/DlmMetrics.cs" Link="Shared/Monitoring/DlmMetrics.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../shared/Infrastructure/Licensing/LicensePolicy.cs" Link="Shared/Licensing/LicensePolicy.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../shared/Infrastructure/Licensing/RegionPolicy.cs" Link="Shared/Licensing/RegionPolicy.cs" />
+  </ItemGroup>
 </Project>

@@ -4,7 +4,7 @@ import { vnd } from "../components/format";
 
 type Movement = { id: number; kind: string; unitCostVnd: number | null; createdAtUtc: string };
 type MovementPage = { startedAtUtc: string; items: Movement[]; nextBefore: number | null };
-const labels: Record<string, string> = { IMPORT: "Nhập kho", ASSIGN: "Cấp phát", RETURN: "Hoàn về kho", DISABLE: "Vô hiệu hóa" };
+const labels: Record<string, string> = { IMPORT: "Nhập kho", ASSIGN: "Cấp phát", RETURN: "Hoàn về kho", RESERVE: "Giữ cho đặt trước", RELEASE: "Giải phóng giữ kho", DISABLE: "Vô hiệu hóa" };
 export function InventoryMovements({ productId }: { productId: string }) {
   const [cursors, setCursors] = useState<(number | null)[]>([null]);
   const before = cursors[cursors.length - 1];

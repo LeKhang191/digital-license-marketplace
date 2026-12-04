@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 using System.Globalization;
 using System.Text.Json;
 using Contracts.Events;
@@ -223,6 +224,7 @@ public sealed class VnPayIpnHandler(
 
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
+            if (payment.Status == PaymentStatus.Succeeded) DlmMetrics.BusinessEvent("vnpay_payment_succeeded");
 
             log.LogInformation(
                 "Payment {PaymentId}: {Status}",

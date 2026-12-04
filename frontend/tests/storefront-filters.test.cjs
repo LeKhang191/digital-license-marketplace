@@ -54,4 +54,9 @@ assert.equal(secs.dlc.length,1);
 assert.equal(secs.preorders.length,0);
 assert.equal(relatedProducts(promoLow,[promoLow,promoHigh]).map(p=>p.id)[0],'p2');
 
-console.log('PASS: 38 storefront filter, metadata and pagination assertions');
+const dateNow = Date.parse('2026-12-02T10:00:00Z');
+const recent = (id, date) => ({...metadata, id, gameDetails:{...metadata.gameDetails, releaseDate:date}});
+const releases = storefrontSections([recent('recent','2026-12-01'), recent('future','2026-12-03'), recent('old','2025-12-01'), recent('unknown',''), recent('invalid','not a date'), recent('year','2026'), {...recent('steam',''),steam:{releaseDate:'1 Dec, 2026'}}], {}, dateNow);
+assert.deepEqual(releases.newReleases.map(p=>p.id), ['recent','steam']);
+assert.equal(filterProducts([promoLow],{search:'',category:'',genre:'',sort:'default',inStockOnly:true}).length,0);
+console.log('PASS: 40 storefront filter, metadata and pagination assertions');

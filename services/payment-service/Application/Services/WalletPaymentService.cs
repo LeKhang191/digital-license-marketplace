@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 using System.Text.Json;
 using Contracts.Events;
 using Microsoft.EntityFrameworkCore;
@@ -210,6 +211,7 @@ public sealed class WalletPaymentService(
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        DlmMetrics.BusinessEvent("wallet_payment_succeeded");
 
         return (new WalletPaymentResponse(
             payment.Id,

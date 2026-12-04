@@ -48,6 +48,7 @@ export function HomePage() {
     const controller = new AbortController();
     const signal = controller.signal;
     setLoading(true);
+    setStockMap(undefined);
     setError(null);
     async function load() {
       const first = await listProducts({ page: 1, signal });
@@ -63,7 +64,7 @@ export function HomePage() {
       if (active.length > 0 && !signal.aborted) {
         getVariantAvailability(active.map(p => p.id))
           .then(counts => { if (!signal.aborted) setStockMap(counts); })
-          .catch(() => {});
+          .catch(() => { if (!signal.aborted) setError("Không xác minh được tồn kho. Vui lòng tải lại."); });
       }
     }
     void load().catch((e: unknown) => {
@@ -141,7 +142,7 @@ export function HomePage() {
     {home && rail(t("Mới phát hành", "New Releases"), sections.newReleases)}
     {home && rail(t("DLC & Mở rộng", "DLC & Expansions"), sections.dlc)}
     <section className="catalog-section">
-      <div className="catalog-head"><h1 className="section-heading">{search ? `${t("Kết quả", "Results")}: ${search}` : system ? `${t("Game", "Games")} · ${system}` : category === "Game" ? t("Kho game", "Game Library") : category === "Software" ? t("Tạp hóa", "Store & Software") : t("Tất cả sản phẩm", "All Products")}</h1>
+      <div className="catalog-head"><h1 className="section-heading">{search ? `${t("Kết quả", "Results")}: ${search}` : system ? `${t("Game", "Games")} · ${system}` : category === "Game" ? t("Kho game", "Game Library") : t("Tất cả sản phẩm", "All Products")}</h1>
         <RefreshButton loading={loading} onClick={() => setRetry(n => n + 1)} />
       </div>
       <div className="store-filters">

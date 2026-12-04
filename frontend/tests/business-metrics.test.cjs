@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { escapeCsvCell, buildCsv, catalogSummary, licenseSummary, promotionSummary } = require(process.argv[2]);
+const { escapeCsvCell, buildCsv, catalogSummary, licenseSummary, promotionSummary, transactionDateBounds } = require(process.argv[2]);
 
 assert.equal(escapeCsvCell('=CMD()'), "'=CMD()");
 assert.equal(escapeCsvCell('+1+1'), "'+1+1");
@@ -15,10 +15,10 @@ const cat = catalogSummary([
   { id: '2', name: 'B', slug: 'b', description: '', category: 'Software', price: 200, isActive: false, createdAtUtc: '', updatedAtUtc: '', preorderPlan: { opensAtUtc: '2026-12-01T00:00:00Z', deliveryAtUtc: '2026-12-05T00:00:00Z', quantityLimit: 10, price: 180, reservationEnabled: true } },
 ], now);
 assert.equal(cat.total, 2);
-assert.equal(cat.published, 1);
+assert.equal(cat.published, 0);
 assert.equal(cat.draft, 1);
 assert.equal(cat.scheduled, 1);
-assert.equal(cat.preorder, 1);
+assert.equal(cat.preorder, 0);
 assert.equal(cat.byCategory.Game, 1);
 assert.equal(cat.byPlatform.Steam, 1);
 
@@ -45,4 +45,27 @@ assert.equal(promo.stopped, 1);
 assert.equal(promo.flashSale, 1);
 assert.equal(promo.voucher, 1);
 
-console.log('PASS: 24 business metrics and CSV safety assertions');
+assert.equal(escapeCsvCell(-100), "-100");
+assert.equal(escapeCsvCell("  =1"), "'  =1");
+assert.equal(escapeCsvCell("\n=1"), "\"'\n=1\"");
+assert.equal(escapeCsvCell("\ufeff@SUM(A1)"), "'\ufeff@SUM(A1)");
+const base = { id: 'test', name: 'Test', category: 'Game', isActive: true, price: 100 };
+const future = { ...base, publishAtUtc: '2026-12-03T00:00:00Z' };
+const plan = { opensAtUtc: '2026-12-01T00:00:00Z', deliveryAtUtc: '2026-12-05T00:00:00Z', reservationEnabled: true };
+const states = catalogSummary([base, {...future, preorderPlan: plan}, {...future, isActive: false, preorderPlan: plan}], now);
+assert.deepEqual([states.published, states.draft, states.scheduled, states.preorder], [1,1,1,1]);
+assert.deepEqual(transactionDateBounds('2026-12-02','2026-12-02'), {from:'2026-12-01T17:00:00.000Z',toExclusive:'2026-12-02T17:00:00.000Z'});
+assert.equal(transactionDateBounds('', '2026-12-31').toExclusive, '2026-12-31T17:00:00.000Z');
+assert.throws(() => transactionDateBounds('2026-12-03','2026-12-02'));
+console.log('PASS: 32 business metrics, date range and CSV safety assertions');
+
+(async () => {
+  const { collectExportRows } = require(process.argv[2]);
+  const items = [{id:'a'}, {id:'b'}, {id:'c'}];
+  assert.deepEqual(await collectExportRows(async p => ({items:items.slice((p-1)*2,p*2),total:3}),2),items);
+  assert.deepEqual(await collectExportRows(async () => ({items:[],total:0}),2),[]);
+  await assert.rejects(collectExportRows(async p => ({items:p===1?items.slice(0,2):[items[0]],total:3}),2));
+  await assert.rejects(collectExportRows(async () => ({items:[],total:3}),2));
+  await assert.rejects(collectExportRows(async p => ({items:items.slice((p-1)*2,p*2),total:p===1?3:4}),2));
+  console.log('PASS: 5 full CSV pagination assertions');
+})().catch(e => { console.error(e); process.exitCode=1; });

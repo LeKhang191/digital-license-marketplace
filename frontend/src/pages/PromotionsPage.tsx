@@ -3,7 +3,7 @@ import { api } from "../api/client";
 import { listProducts } from "../api/products";
 import type { Product } from "../api/types";
 import { useLanguage } from "../i18n/LanguageContext";
-import { downloadCsv, promotionSummary } from "./businessMetrics";
+import { collectExportRows, downloadCsv } from "./businessMetrics";
 
 type Draft = { id: string; name: string; startsAtUtc: string; endsAtUtc: string; discountPercent: number; revision: number; rulesJson: string; state: "DRAFT" | "SCHEDULED" | "STOPPED"; quantityLimit?: number | null; customerLimit?: number | null; voucherCode?: string | null; voucherAmount?: number | null; stockTarget?: number | null };
 type Preview = { productId: string; name: string; basePrice: number; finalPrice: number; actualDiscountPercent: number; excluded: boolean; floorApplied: boolean };
@@ -24,6 +24,7 @@ function localDate(value: string) {
 export function PromotionsPage() {
   const { t } = useLanguage();
   const [rows, setRows] = useState<Draft[]>([]);
+  const [summary, setSummary] = useState<{ total: number; draft: number; scheduled: number; active: number; ended: number; stopped: number; flashSale: number; voucher: number } | null>(null);
   const [page, setPage] = useState(1);
   const [edit, setEdit] = useState<Draft | null>(null);
   const [name, setName] = useState("");
@@ -45,6 +46,7 @@ export function PromotionsPage() {
   const [stockError, setStockError] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [previewRows, setPreviewRows] = useState<Preview[]>([]);
@@ -69,11 +71,19 @@ export function PromotionsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    api<Draft[]>(`${path}?page=${page}`, { auth: true, signal: controller.signal }).then(setRows).catch(e => {
+    api<Draft[]>(`${path}?page=${page}`, { auth: true, signal: controller.signal }).then(result => { if (!controller.signal.aborted) setRows(result); }).catch(e => {
       if (!controller.signal.aborted) setError(String(e.message ?? e));
     });
     return () => controller.abort();
   }, [page, refresh]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setSummary(null);
+    api<NonNullable<typeof summary>>(`${path}?summary=true`, { auth: true, signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setSummary(result); })
+      .catch(e => { if (!controller.signal.aborted) setError(String(e.message ?? e)); });
+    return () => controller.abort();
+  }, [refresh]);
   useEffect(() => {
     if (!rules.some(r => ["Family", "Game", "Variant"].includes(r.scope))) return;
     const controller = new AbortController();
@@ -151,17 +161,26 @@ export function PromotionsPage() {
     </form>
     {error && <p role="alert">{error}</p>}
     {(() => {
-      const ps = promotionSummary(rows);
+      const ps = summary;
+      if (!ps) return <p className="muted">{t("Chưa có thống kê toàn bộ chiến dịch", "Campaign totals unavailable")}</p>;
       return <div className="grid admin-summary" style={{ marginBottom: 14 }}>
-        <div className="card"><h2>{t("Bản nháp / Lên lịch", "Draft / Scheduled")}</h2><strong>{ps.draft} / {ps.scheduled}</strong><div className="muted">{t("Đã dừng", "Stopped")}: {ps.stopped}</div></div>
-        <div className="card"><h2>Flash Sale / Voucher</h2><strong>{ps.flashSale} / {ps.voucher}</strong><div className="muted">{t("Trang hiện tại", "Current page")}: {ps.total}</div></div>
+        <div className="card"><h2>{t("Bản nháp / Lên lịch", "Draft / Scheduled")}</h2><strong>{ps.draft} / {ps.scheduled}</strong><div className="muted">{t("Đã dừng", "Stopped")}: {ps.stopped} · {t("Trong thời gian chạy", "In window")}: {ps.active} · {t("Kết thúc", "Ended")}: {ps.ended}</div></div>
+        <div className="card"><h2>Flash Sale / Voucher</h2><strong>{ps.flashSale} / {ps.voucher}</strong><div className="muted">{t("Toàn bộ", "All campaigns")}: {ps.total}</div></div>
       </div>;
     })()}
-    <div className="card"><div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>{t("Chiến dịch", "Campaigns")}</h2><button type="button" className="btn btn-secondary" disabled={!rows.length} onClick={() => downloadCsv(
-      "promotions-report.csv",
+    <div className="card"><div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}><h2 style={{ margin: 0 }}>{t("Chiến dịch", "Campaigns")}</h2><button type="button" className="btn btn-secondary" disabled={exporting || !summary?.total} onClick={async () => {
+      setExporting(true); setError("");
+      try {
+      const all = await collectExportRows(async page => {
+        const items = await api<Draft[]>(`${path}?page=${page}`, {auth:true});
+        const counts = await api<{total:number}>(`${path}?summary=true`, {auth:true});
+        return {items, total: counts.total};
+      }, 20);
+      downloadCsv("promotions-all.csv",
       ["Ten", "Trang thai", "Giam %", "Voucher", "Giam co dinh", "Gioi han key", "Muc tieu ton kho", "Bat dau UTC", "Ket thuc UTC"],
-      rows.map(r => [r.name, r.state, r.discountPercent, r.voucherCode ?? "", r.voucherAmount ?? "", r.quantityLimit ?? "", r.stockTarget ?? "", r.startsAtUtc, r.endsAtUtc]),
-    )}>{t("Xuất CSV", "Export CSV")}</button></div>
+      all.map(r => [r.name, r.state, r.discountPercent, r.voucherCode ? "Yes" : "", r.voucherAmount ?? "", r.quantityLimit ?? "", r.stockTarget ?? "", r.startsAtUtc, r.endsAtUtc]),
+    ); } catch (e) { setError((e as Error).message); } finally { setExporting(false); }
+    }}>{t("Xuất CSV toàn bộ", "Export all CSV")}</button></div>
       {rows.map(row => <div className="row" key={row.id}><span>{row.name} · {status(row)} · {row.voucherAmount != null ? `${row.voucherAmount.toLocaleString()} ₫` : `${row.discountPercent}%`}{row.voucherCode ? ` · ${row.voucherCode}` : ""}{row.quantityLimit ? ` · ${row.quantityLimit} key` : ""} · {new Date(row.startsAtUtc).toLocaleString()} – {new Date(row.endsAtUtc).toLocaleString()}</span><button className="btn btn-secondary" disabled={busy || row.state !== "DRAFT"} onClick={() => { setEdit(row); setVoucherRequired(false); setName(row.name); setStart(localDate(row.startsAtUtc)); setEnd(localDate(row.endsAtUtc)); setDiscount(String(row.discountPercent)); setQuantityLimit(row.quantityLimit?.toString() ?? ""); setCustomerLimit(row.customerLimit?.toString() ?? ""); setVoucherCode(row.voucherCode ?? ""); setVoucherAmount(row.voucherAmount?.toString() ?? ""); setStockTarget(row.stockTarget?.toString() ?? ""); setRules(readRules(row.rulesJson)); }}>{t("Sửa", "Edit")}</button>{row.state === "DRAFT" && <button type="button" className="btn btn-secondary" disabled={busy || Date.parse(row.endsAtUtc) <= Date.now()} onClick={() => void transition(row, "schedule")}>{t("Lên lịch", "Schedule")}</button>}{row.state === "SCHEDULED" && Date.parse(row.endsAtUtc) > Date.now() && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void transition(row, "stop")}>{t("Dừng lịch", "Stop schedule")}</button>}<button className="btn btn-secondary" type="button" onClick={() => { setPreviewRows([]); setPreviewPage(1); setPreviewSearch(""); setPreviewId(row.id); }}>{t("Xem giá dự kiến", "Preview prices")}</button><button type="button" className="btn btn-secondary" onClick={() => void showHistory(row)}>{t("Lịch sử", "History")}</button><button type="button" className="btn btn-secondary" onClick={() => { setEdit(null); setVoucherRequired(Boolean(row.voucherCode)); setName(row.name + " - Copy"); setStart(localDate(row.startsAtUtc)); setEnd(localDate(row.endsAtUtc)); setDiscount(String(row.discountPercent)); setQuantityLimit(row.quantityLimit?.toString() ?? ""); setCustomerLimit(row.customerLimit?.toString() ?? ""); setVoucherCode(""); setVoucherAmount(row.voucherAmount?.toString() ?? ""); setStockTarget(row.stockTarget?.toString() ?? ""); setRules(readRules(row.rulesJson)); if (row.voucherCode) setError(t("Nhập mã mới cho bản sao voucher trước khi lưu.", "Enter a new voucher code before saving the copy.")); }}>{t("Sao chép bản nháp", "Copy draft")}</button></div>)}
       <div className="row"><button className="btn btn-secondary" disabled={page === 1} onClick={() => setPage(p => p - 1)}>{t("Trước", "Previous")}</button><span>{page}</span><button className="btn btn-secondary" disabled={rows.length < 20} onClick={() => setPage(p => p + 1)}>{t("Tiếp", "Next")}</button></div>
     </div>

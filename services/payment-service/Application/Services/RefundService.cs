@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 using System.Text.Json;
 using Contracts.Events;
 using Microsoft.EntityFrameworkCore;
@@ -226,6 +227,7 @@ public sealed class RefundService(PaymentDbContext db)
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        DlmMetrics.BusinessEvent("refund_succeeded");
 
         return (Result(refund, payment), null);
     }

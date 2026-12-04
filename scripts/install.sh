@@ -26,6 +26,14 @@ if ! command -v openssl >/dev/null 2>&1; then
     exit 1
 fi
 
+# Các script cấu hình và readiness dùng Python/curl có sẵn trên môi trường phát triển.
+for cmd in python3 curl; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        echo "ERROR: $cmd is required."
+        exit 1
+    fi
+done
+
 # Tạo .env nếu chưa tồn tại
 if [ ! -f .env ]; then
     echo "Creating .env..."
@@ -112,6 +120,9 @@ echo "[4/4] Building and starting backend..."
 docker compose up -d --build --wait --wait-timeout 120 notification
 
 docker compose up -d --build catalog order license-vault payment support gateway
+
+# Do not claim installation success before the local Gateway and consumers respond.
+bash scripts/check-service-readiness.sh
 
 # Hiển thị trạng thái
 echo ""

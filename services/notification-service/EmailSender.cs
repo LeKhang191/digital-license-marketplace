@@ -20,7 +20,10 @@ public sealed class EmailSender(IConfiguration config)
         var fromName = config["Smtp:FromName"]
             ?? "Digital License Marketplace";
 
-        if (string.IsNullOrWhiteSpace(username) ||
+        // SmtpClient uses STARTTLS, not implicit TLS (465). Fail closed on unsafe or
+        // incomplete configuration; never fall back to plaintext or log credentials.
+        if (string.IsNullOrWhiteSpace(host) || port is < 1 or > 65535 or 465 ||
+            string.IsNullOrWhiteSpace(username) ||
             string.IsNullOrWhiteSpace(password) ||
             string.IsNullOrWhiteSpace(from) ||
             !config.GetValue<bool>("Smtp:EnableSsl"))

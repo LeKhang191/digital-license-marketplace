@@ -27,13 +27,10 @@ docker compose exec -T payment sh -c \
 
 passed=0
 
-for suite in scripts/test-*.py scripts/test-*.sh; do
-
-    case "$(basename "$suite")" in
-        test-vnpay-sandbox.py)
-            continue
-            ;;
-    esac
+# Only synthetic callback suites; never sweep unrelated install/release/SMTP tests.
+python3 scripts/test_local.py
+[[ $(docker compose exec -T notification printenv Smtp__Enabled) == false ]] || { echo '[STOP] Disable SMTP for synthetic tests'; exit 2; }
+for suite in scripts/test-vnpay-reliability.py scripts/test-vnpay-rollback.py; do
 
     echo
     echo "===== RUNNING: $suite ====="

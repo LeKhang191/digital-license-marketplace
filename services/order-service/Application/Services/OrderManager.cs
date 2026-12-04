@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 using Marketplace.Shared.Licensing;
 using Microsoft.EntityFrameworkCore;
 using OrderService.Application.DTOs;
@@ -287,6 +288,7 @@ public sealed class OrderManager(
             // On rejection commit only verified expired-hold cleanup, not an order.
             await tx.CommitAsync(ct);
             if (!held) return (null, OrderErrors.PromotionLimit);
+            DlmMetrics.BusinessEvent("promotion_hold_created");
         }
         else
         {

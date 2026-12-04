@@ -13,11 +13,11 @@ function completenessScore(p: Product): number {
   return [d?.system, d?.productType, genres, d?.developer || s?.developers?.join(","), d?.publisher || s?.publishers?.join(","), d?.releaseDate || s?.releaseDate, d?.languages, d?.features].filter(v => v?.trim()).length;
 }
 
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+const FORMULA_PREFIX = /^(?:[\s\u0000-\u001f\ufeff]*[=+\-@]|[\t\r\n])/;
 
 export function escapeCsvCell(value: unknown): string {
   const raw = value === null || value === undefined ? "" : String(value);
-  const safe = FORMULA_PREFIX.test(raw) ? `'${raw}` : raw;
+  const safe = typeof value !== "number" && FORMULA_PREFIX.test(raw) ? `'${raw}` : raw;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
@@ -40,9 +40,10 @@ export function catalogSummary(products: Product[], now = Date.now()) {
   const byCategory: Record<string, number> = {};
   const byPlatform: Record<string, number> = {};
   for (const p of products) {
-    if (p.isActive) published++; else draft++;
-    if (p.publishAtUtc && Date.parse(p.publishAtUtc) > now) scheduled++;
-    if (preorderOpen(p, now)) preorder++;
+    if (!p.isActive) draft++;
+    else if (p.publishAtUtc && Date.parse(p.publishAtUtc) > now) scheduled++;
+    else published++;
+    if (p.isActive && preorderOpen(p, now)) preorder++;
     completenessSum += completenessScore(p);
     byCategory[p.category || "Other"] = (byCategory[p.category || "Other"] ?? 0) + 1;
     const plat = p.platform?.trim() || "Unspecified";
@@ -94,4 +95,29 @@ export function promotionSummary(drafts: { state: string; quantityLimit?: number
     if (d.voucherCode) voucher++;
   }
   return { total: drafts.length, draft, scheduled, stopped, flashSale, voucher };
+}
+
+// Business calendar dates use Vietnam time (UTC+07, no DST).
+export function transactionDateBounds(from: string, to: string) {
+  if (from && to && from > to) throw new Error("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+  const start = (date: string) => new Date(`${date}T00:00:00+07:00`).getTime();
+  return { from: from ? new Date(start(from)).toISOString() : undefined,
+    toExclusive: to ? new Date(start(to) + 86400000).toISOString() : undefined };
+}
+
+// Refuse incomplete exports if the result count or page identities change.
+export async function collectExportRows<T extends { id: string }>(fetchPage: (page: number) => Promise<{items: T[]; total: number}>, pageSize: number): Promise<T[]> {
+  const rows: T[] = [];
+  const ids = new Set<string>();
+  let total: number | undefined;
+  for (let page = 1; ; page++) {
+    const result = await fetchPage(page);
+    total ??= result.total;
+    if (total !== result.total || total > 100000 || total < 0 || result.items.length !== Math.min(pageSize, total - rows.length)) throw new Error("Dữ liệu thay đổi hoặc quá lớn. Hãy thu hẹp bộ lọc và thử lại.");
+    for (const row of result.items) {
+      if (ids.has(row.id)) throw new Error("Dữ liệu thay đổi trong lúc xuất. Vui lòng thử lại.");
+      ids.add(row.id); rows.push(row);
+    }
+    if (rows.length === total) return rows;
+  }
 }

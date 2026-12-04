@@ -6,6 +6,7 @@ import threading
 import os
 
 from pathlib import Path
+from final_fixture import demo_license
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
@@ -104,14 +105,7 @@ print("===== LOGIN =====")
 customer = t.login("test-user1")
 staff = t.login("license_coordinator")
 
-status, licenses = call(
-    "GET", "/licenses/me", customer
-)
-
-if status != 200 or not licenses:
-    raise SystemExit("[STOP] No delivered license.")
-
-license = licenses[0]
+license = demo_license(t, customer)
 base = "/support/tickets"
 
 payload = {

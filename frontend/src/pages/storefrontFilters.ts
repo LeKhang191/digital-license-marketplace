@@ -51,7 +51,7 @@ export function filterProducts(products: Product[], filters: {
     eq(p.edition, filters.edition) &&
     eq(p.region, filters.region) &&
     eq(p.gameDetails?.productType, filters.type) &&
-    (!filters.inStockOnly || !filters.stockMap || (filters.stockMap[p.id] ?? 0) > 0 || hasOpenPreorder(p)) &&
+    (!filters.inStockOnly || (filters.stockMap?.[p.id] ?? 0) > 0 || hasOpenPreorder(p)) &&
     (filters.min === undefined || p.price >= filters.min) &&
     (filters.max === undefined || p.price <= filters.max));
   const nameOrder = (a: Product, b: Product) => a.name.localeCompare(b.name, "vi", { sensitivity: "base" });
@@ -88,9 +88,13 @@ export function storefrontSections(products: Product[], stockMap?: Record<string
     const t = (p.gameDetails?.productType ?? "").toLocaleLowerCase("vi");
     return t === "dlc" || t === "expansion";
   });
-  const newReleases = [...active].sort((a, b) =>
-    (Date.parse(b.gameDetails?.releaseDate || b.createdAtUtc) || 0) - (Date.parse(a.gameDetails?.releaseDate || a.createdAtUtc) || 0) || a.id.localeCompare(b.id)
-  ).slice(0, 7);
+  const release = (p: Product) => {
+    const raw = p.gameDetails?.releaseDate?.trim() || p.steam?.releaseDate?.trim() || "";
+    // Unknown dates and release-year-only strings are not evidence of a recent release.
+    return /\b\d{4}\b/.test(raw) && !/^\d{4}$/.test(raw) ? Date.parse(raw) : NaN;
+  };
+  const newReleases = active.filter(p => release(p) <= now && release(p) >= now - 90 * 86400000)
+    .sort((a, b) => release(b) - release(a) || a.id.localeCompare(b.id)).slice(0, 7);
   return { flashSale, deals, preorders, dlc, newReleases };
 }
 

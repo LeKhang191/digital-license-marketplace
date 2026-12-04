@@ -354,6 +354,7 @@ export function Navbar() {
                           {t("Ví & Cài đặt", "Wallet & Settings")}
                           {walletBalance !== null ? ` (${vnd(walletBalance)})` : ""}
                         </Link>
+                        <Link to="/wishlist">{t("Game yêu thích", "Wishlist")}</Link>
                         <Link to="/orders">{t("Lịch sử mua hàng", "Purchase history")}</Link>
                         <Link to="/support">{t("Hỗ trợ & Hoàn tiền", "Support & Refunds")}</Link>
                       </>

@@ -21,6 +21,7 @@ builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<CheapSharkProvider>();
 builder.Services.AddHostedService<PriceSyncWorker>();
+builder.Services.AddHostedService<WishlistPriceWorker>();
 builder.Services.AddHttpClient("CheapShark", client =>
 {
     client.BaseAddress = new Uri("https://www.cheapshark.com/api/1.0/");

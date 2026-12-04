@@ -282,11 +282,22 @@ def fulfillment(order_id):
 
 
 def order_status(order_id):
-    return sql("order_db", f"""
-        SELECT "Status"
-        FROM orders
-        WHERE "Id" = {literal(order_id)};
-    """)
+    # Retry only this read-only SELECT when Docker cannot execute the command.
+    # Never retry writes, or mask a PostgreSQL/SQL error.
+    for attempt in range(3):
+        try:
+            return sql("order_db", f"""
+                SELECT "Status"
+                FROM orders
+                WHERE "Id" = {literal(order_id)};
+            """)
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != 125 or attempt == 2:
+                # Keep diagnostic stderr in the private test log.
+                print(f"[DB_EXEC_ERROR] exit={exc.returncode}: {exc.stderr or '(no stderr)'}", flush=True)
+                raise
+            print(f"[WARN] Docker exec exit 125 on order status read; retry {attempt + 1}/2", flush=True)
+            time.sleep(2)
 
 
 def assigned_count(order_id):

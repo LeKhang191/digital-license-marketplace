@@ -9,7 +9,8 @@ fi
 suite=${1:-}
 [[ $suite =~ ^test-[a-z0-9-]+\.(py|sh)$ && -f scripts/$suite ]] || { echo 'Usage: bash scripts/demo-regression.sh --list | test-NAME.py'; exit 2; }
 [[ ${DLM_DEMO_ONLY:-} == 1 ]] || { echo 'STOP: export DLM_DEMO_ONLY=1 only on isolated local demo stack.'; exit 2; }
-if [[ $(hostname) == khenserver* || ${COMPOSE_FILE:-} == *tailscale* || ${COMPOSE_FILE:-} == *vps* ]]; then echo 'STOP: public deployment detected'; exit 2; fi
+host=$(uname -n) || exit 2
+if [[ -z "$host" || "$host" == khenserver* || ${COMPOSE_FILE:-} == *tailscale* || ${COMPOSE_FILE:-} == *vps* ]]; then echo 'STOP: public deployment detected'; exit 2; fi
 export API_BASE=http://127.0.0.1:8000 API_URL=http://127.0.0.1:8000/api KEYCLOAK_URL=http://localhost:8081
 read -rp "Run $suite on isolated local demo database (may mutate data/stop services)? Type TEST: " confirm
 [[ $confirm == TEST ]] || exit 2

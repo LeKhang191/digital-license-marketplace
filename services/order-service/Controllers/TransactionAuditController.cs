@@ -21,6 +21,7 @@ public sealed class TransactionAuditController(OrderDbContext db, IHttpClientFac
         [FromQuery] int pageSize = 25,
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
+        [FromQuery] DateTime? toExclusive = null,
         [FromQuery] string? status = null,
         [FromQuery] string? paymentMethod = null,
         CancellationToken ct = default)
@@ -28,10 +29,15 @@ public sealed class TransactionAuditController(OrderDbContext db, IHttpClientFac
         if (page < 1 || page > 1000000 || pageSize < 1 || pageSize > 100)
             return BadRequest(new { error = "Invalid pagination" });
 
+        if ((to.HasValue && toExclusive.HasValue) ||
+            (from.HasValue && to.HasValue && from.Value > to.Value) ||
+            (from.HasValue && toExclusive.HasValue && from.Value >= toExclusive.Value))
+            return BadRequest(new { error = "Invalid date range" });
         // Order-side payment records, including orders subsequently refunded.
         var query = db.Orders.AsNoTracking().Where(o => o.PaidAtUtc != null);
         if (from.HasValue) query = query.Where(o => o.PaidAtUtc >= DateTime.SpecifyKind(from.Value, DateTimeKind.Utc));
         if (to.HasValue) query = query.Where(o => o.PaidAtUtc <= DateTime.SpecifyKind(to.Value, DateTimeKind.Utc));
+        if (toExclusive.HasValue) query = query.Where(o => o.PaidAtUtc < DateTime.SpecifyKind(toExclusive.Value, DateTimeKind.Utc));
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(o => o.Status == status.Trim());
         if (!string.IsNullOrWhiteSpace(paymentMethod)) query = query.Where(o => o.PaymentMethod == paymentMethod.Trim());
 
@@ -54,7 +60,7 @@ public sealed class TransactionAuditController(OrderDbContext db, IHttpClientFac
             })
             .ToListAsync(ct);
 
-        static decimal OrderDiscount(IEnumerable<string?> snapshots, Func<int, decimal> priceAt)
+        static decimal? OrderDiscount(IEnumerable<string?> snapshots, Func<int, decimal> priceAt)
         {
             var sum = 0m;
             var idx = 0;
@@ -65,9 +71,10 @@ public sealed class TransactionAuditController(OrderDbContext db, IHttpClientFac
                 try
                 {
                     var promo = JsonSerializer.Deserialize<CatalogPromotion>(raw);
-                    if (promo != null && promo.BasePrice > p) sum += promo.BasePrice - p;
+                    if (promo is null || promo.BasePrice < p || promo.FinalPrice != p) return null;
+                    sum += promo.BasePrice - p;
                 }
-                catch (JsonException) { }
+                catch (JsonException) { return null; }
             }
             return sum;
         }

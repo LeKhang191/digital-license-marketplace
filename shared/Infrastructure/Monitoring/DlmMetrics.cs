@@ -18,10 +18,22 @@ public static class DlmMetrics
     private static long count, active, sent, failedAttempts;
     private static double sum;
     private static readonly long Started = Stopwatch.GetTimestamp();
-    private static readonly ConcurrentDictionary<string, long> BusinessEvents = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, long> BusinessEvents = new(
+        new Dictionary<string, long>(StringComparer.Ordinal)
+        {
+            ["licenses_assigned"] = 0, ["license_import_batch"] = 0,
+            ["promotion_hold_created"] = 0, ["refund_succeeded"] = 0,
+            ["vnpay_payment_succeeded"] = 0, ["wallet_payment_succeeded"] = 0,
+            ["wishlist_price_drop"] = 0
+        }, StringComparer.Ordinal);
 
-    // Fixed low-cardinality event names only; never pass IDs, emails, or keys.
-    public static void BusinessEvent(string name) => BusinessEvents.AddOrUpdate(name, 1, (_, n) => n + 1);
+    // Fixed low-cardinality event names, present from startup. Unknown labels are ignored;
+    // monitoring must never throw after a committed business operation.
+    public static void BusinessEvent(string name, long amount = 1)
+    {
+        if (amount > 0 && BusinessEvents.ContainsKey(name))
+            BusinessEvents.AddOrUpdate(name, amount, (_, n) => n + amount);
+    }
 
     public static void NotificationAttempt(bool success)
     {

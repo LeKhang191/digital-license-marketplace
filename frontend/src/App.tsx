@@ -7,12 +7,12 @@ import { Navbar } from "./components/Navbar";
 import { RoleGuard } from "./auth/RoleGuard";
 import { Roles } from "./auth/roles";
 
-import { PolicyFooter } from "./pages/PoliciesPage";
+import { PolicyFooter, PoliciesPage } from "./pages/PoliciesPage";
 import { HomePage } from "./pages/HomePage";
 import { ForbiddenPage } from "./pages/ForbiddenPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
-const PoliciesPage = lazy(() => import("./pages/PoliciesPage").then(m => ({ default: m.PoliciesPage })));
+const WishlistPage = lazy(() => import("./pages/WishlistPage").then(m => ({ default: m.WishlistPage })));
 const PromotionsPage = lazy(() => import("./pages/PromotionsPage").then(m => ({ default: m.PromotionsPage })));
 const ProductPage = lazy(() => import("./pages/ProductPage").then(m => ({ default: m.ProductPage })));
 const CartPage = lazy(() => import("./pages/CartPage").then(m => ({ default: m.CartPage })));
@@ -51,6 +51,7 @@ export default function App() {
         <Route path="/account" element={<AccountPage />} />
 
         {/* Customer routes */}
+        <Route path="/wishlist" element={<RoleGuard allowedRoles={[Roles.CUSTOMER]}><WishlistPage /></RoleGuard>} />
 
         <Route
           path="/my-licenses"

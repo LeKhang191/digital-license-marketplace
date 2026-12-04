@@ -43,7 +43,7 @@ export function listManagedProducts(params: {
 export const listVariants = (id: string) => api<Product[]>(`/catalog/products/${id}/variants`);
 
 export const getProduct = (id: string, voucherCode?: string) =>
-  api<Product>(`/catalog/products/${id}`, voucherCode ? { headers: { "X-Promotion-Voucher": voucherCode }, cache: "no-store" } : {});
+  api<Product>(`/catalog/products/${id}`, voucherCode ? { headers: { "X-Promotion-Voucher": voucherCode }, cache: "no-store" } : { cache: "no-store" });
 
 export function createProduct(data: ProductUpsertRequest) {
   return api<Product>("/catalog/products", {

@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { RefreshButton } from "../components/RefreshButton";
 import { vnd } from "../components/format";
-import { downloadCsv } from "./businessMetrics";
+import { collectExportRows, downloadCsv, transactionDateBounds } from "./businessMetrics";
 
 type Transaction = {
   id: string; keycloakUserId: string; customerEmail: string | null;
-  totalAmount: number; taxRatePercent?: number | null; taxAmount?: number | null; discountAmount?: number;
+  totalAmount: number; taxRatePercent?: number | null; taxAmount?: number | null; discountAmount?: number | null;
   paymentMethod: string; paymentRef: string | null;
   status: string; paidAtUtc: string; netRevenue: number | null; cost: number | null; grossProfit: number | null;
 };
@@ -35,8 +35,11 @@ export function TransactionsPage() {
     let cancelled = false;
     setLoading(true); setError(null); setData(null);
     const q = new URLSearchParams({ page: String(page), pageSize: "10" });
-    if (from) q.set("from", new Date(`${from}T00:00:00Z`).toISOString());
-    if (to) q.set("to", new Date(`${to}T23:59:59Z`).toISOString());
+    try {
+      const bounds = transactionDateBounds(from, to);
+      if (bounds.from) q.set("from", bounds.from);
+      if (bounds.toExclusive) q.set("toExclusive", bounds.toExclusive);
+    } catch (e) { setError((e as Error).message); setLoading(false); return; }
     if (status) q.set("status", status);
     if (paymentMethod) q.set("paymentMethod", paymentMethod);
     api<AuditPage>(`/transactions?${q}`, { auth: true })
@@ -47,24 +50,39 @@ export function TransactionsPage() {
   }, [page, revision, from, to, status, paymentMethod]);
 
   const s = data?.summary;
-  function exportCsv() {
-    if (!data) return;
+  const [exporting, setExporting] = useState(false);
+  async function exportCsv() {
+    if (!data || exporting) return;
+    setExporting(true); setError(null);
+    try {
+    const q = new URLSearchParams({ pageSize: "100" });
+    const bounds = transactionDateBounds(from, to);
+    if (bounds.from) q.set("from", bounds.from);
+    if (bounds.toExclusive) q.set("toExclusive", bounds.toExclusive);
+    if (status) q.set("status", status);
+    if (paymentMethod) q.set("paymentMethod", paymentMethod);
+    const items = await collectExportRows(async page => {
+      q.set("page", String(page));
+      const result = await api<AuditPage>(`/transactions?${q}`, { auth: true });
+      return { items: result.items, total: result.total };
+    }, 100);
     downloadCsv(
-      `transactions-page-${page}.csv`,
+      "transactions-filtered.csv",
       ["Ma don", "Phuong thuc", "Trang thai", "Thanh toan luc", "Tong tien", "Chiet khau", "Thue demo", "Doanh thu sau hoan", "Gia von", "Lai gop (khong phai loi nhuan rong)"],
-      data.items.map(t => [
+      items.map(t => [
         t.id, t.paymentMethod, t.status, t.paidAtUtc, t.totalAmount,
-        t.discountAmount ?? 0, t.taxAmount ?? "unknown",
+        t.discountAmount ?? "unknown", t.taxAmount ?? "unknown",
         t.netRevenue ?? "unknown", t.cost ?? "unknown", t.grossProfit ?? "unknown",
       ]),
     );
+    } catch (e) { setError((e as Error).message); } finally { setExporting(false); }
   }
 
   return <div className="container">
     <h1>Quản lý giao dịch</h1>
     <div className="grid admin-summary">
       <div className="card"><h2>Đơn đã thanh toán</h2><strong>{s?.totalOrders ?? data?.total ?? "—"}</strong><div className="muted">Hoàn thành: {s?.completedOrders ?? "—"} · Hoàn tiền: {s?.refundedOrders ?? data?.refunded ?? "—"}</div></div>
-      <div className="card"><h2>Doanh thu ròng sau hoàn</h2><strong>{s ? vnd(s.netRevenue) : "—"}</strong><div className="muted">Gộp: {s ? vnd(s.grossRevenue) : "—"} · Hoàn: {s ? vnd(s.refundedAmount) : "—"}</div></div>
+      <div className="card"><h2>Tiền thu sau hoàn (theo kỳ thanh toán)</h2><strong>{s ? vnd(s.netRevenue) : "—"}</strong><div className="muted">Gộp: {s ? vnd(s.grossRevenue) : "—"} · Hoàn: {s ? vnd(s.refundedAmount) : "—"}</div></div>
       <div className="card"><h2>Thuế demo (không phải VAT pháp lý)</h2><strong>{s ? vnd(s.demoTaxTotal) : "—"}</strong><div className="muted">Có dữ liệu thuế: {s ? `${s.taxKnownOrders}/${s.totalOrders}` : "—"}</div></div>
       <div className="card"><h2>Giá vốn trang hiện tại</h2><strong>{s ? vnd(s.pageKnownCost) : "—"}</strong><div className="muted">Đủ giá vốn: {s?.costCoveredOrders ?? "—"} · Chưa rõ: {s?.unknownCostOrders ?? "—"}</div></div>
     </div>
@@ -73,12 +91,12 @@ export function TransactionsPage() {
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <h2 style={{ margin: 0 }}>Danh sách giao dịch</h2>
         <div className="row">
-          <button type="button" className="btn btn-secondary" disabled={!data || !data.items.length} onClick={exportCsv}>Xuất CSV</button>
+          <button type="button" className="btn btn-secondary" disabled={exporting || !data || !data.total} onClick={exportCsv}>{exporting ? "Đang xuất..." : "Xuất CSV theo bộ lọc"}</button>
           <RefreshButton loading={loading} onClick={() => setRevision(n => n + 1)} />
         </div>
       </div>
       <div className="row" style={{ marginTop: 12, flexWrap: "wrap", gap: 10 }}>
-        <label>Từ ngày <input type="date" value={from} onChange={e => { setFrom(e.target.value); setPage(1); }} /></label>
+        <span className="muted">Ngày nghiệp vụ (UTC+7)</span><label>Từ ngày <input type="date" value={from} onChange={e => { setFrom(e.target.value); setPage(1); }} /></label>
         <label>Đến ngày <input type="date" value={to} onChange={e => { setTo(e.target.value); setPage(1); }} /></label>
         <label>Trạng thái <select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="">Tất cả</option><option value="COMPLETED">Hoàn thành</option><option value="PAID">Đã thanh toán</option><option value="REFUNDING">Đang hoàn tiền</option><option value="REFUNDED">Đã hoàn tiền</option></select></label>
         <label>Phương thức <select value={paymentMethod} onChange={e => { setPaymentMethod(e.target.value); setPage(1); }}><option value="">Tất cả</option><option value="WALLET">Ví DLM</option><option value="VNPAY">VNPay</option></select></label>
@@ -90,8 +108,8 @@ export function TransactionsPage() {
           <thead><tr><th>Mã đơn hàng</th><th>Khách hàng</th><th>Số tiền</th><th>Chiết khấu</th><th>Thuế demo</th><th>Phương thức</th><th>Trạng thái đơn</th><th>Thanh toán lúc</th><th>Doanh thu sau hoàn</th><th>Giá vốn</th><th>Lãi gộp</th></tr></thead>
           <tbody>{data.items.map(t => <tr key={t.id}>
             <td>{t.id}<div className="muted">{t.paymentRef ?? "—"}</div></td><td>{t.customerEmail || t.keycloakUserId}</td>
-            <td>{vnd(t.totalAmount)}</td><td>{t.discountAmount ? vnd(t.discountAmount) : "—"}</td><td>{t.taxAmount == null ? "Chưa rõ" : vnd(t.taxAmount)}</td><td>{t.paymentMethod === "WALLET" ? "Ví DLM" : t.paymentMethod}</td>
-            <td>{labels[t.status] ?? t.status}</td><td>{new Date(t.paidAtUtc).toLocaleString("vi-VN")}</td>
+            <td>{vnd(t.totalAmount)}</td><td>{t.discountAmount == null ? "Chưa rõ" : vnd(t.discountAmount)}</td><td>{t.taxAmount == null ? "Chưa rõ" : vnd(t.taxAmount)}</td><td>{t.paymentMethod === "WALLET" ? "Ví DLM" : t.paymentMethod}</td>
+            <td>{labels[t.status] ?? t.status}</td><td>{new Date(t.paidAtUtc).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</td>
             <td>{t.netRevenue == null ? "—" : vnd(t.netRevenue)}</td><td>{t.cost == null ? "Chưa rõ" : vnd(t.cost)}</td><td>{t.grossProfit == null ? "—" : vnd(t.grossProfit)}</td>
           </tr>)}{!data.items.length && <tr><td colSpan={11}>Không có giao dịch trên trang này.</td></tr>}</tbody>
         </table></div>

@@ -32,15 +32,32 @@ settings = {
 path = Path(".env")
 assert path.exists(), ".env must exist"
 
-content = path.read_text()
-
-for key, value in settings.items():
-    pattern = rf"^{re.escape(key)}=.*$"
-    content = re.sub(pattern, "", content, flags=re.M)
-    content = content.rstrip() + f"\n{key}={value}\n"
-
+# Remove entire managed lines (including their newline) before appending. Repeated
+# installer runs must not accumulate blank lines or duplicate settings.
+lines = path.read_text().splitlines()
+lines = [line for line in lines if line.partition("=")[0] not in settings]
+content = "\n".join(lines).rstrip()
+content = (content + "\n" if content else "") + "\n".join(f"{key}={value}" for key, value in settings.items()) + "\n"
 path.write_text(content)
 path.chmod(0o600)
+
+# Preserve developer settings; replace only the known localhost default, or initialize a missing value.
+frontend = Path("frontend/.env.local")
+front = frontend.read_text() if frontend.exists() else ""
+settings_front = {"VITE_API_URL": "/api", "VITE_KEYCLOAK_URL": settings["KEYCLOAK_PUBLIC_URL"],
+                  "VITE_KEYCLOAK_REALM": "marketplace", "VITE_KEYCLOAK_CLIENT_ID": "marketplace-web"}
+for key, value in settings_front.items():
+    pattern = rf"^{re.escape(key)}=.*$"
+    found = re.search(pattern, front, flags=re.M)
+    if not found:
+        front = front.rstrip() + f"\n{key}={value}\n"
+    elif key == "VITE_KEYCLOAK_URL" and found.group() == "VITE_KEYCLOAK_URL=http://localhost:8081":
+        front = re.sub(pattern, f"{key}={value}", front, flags=re.M)
+    elif key == "VITE_KEYCLOAK_URL" and found.group() != f"{key}={value}":
+        print("[REVIEW] Custom frontend Keycloak URL preserved. Verify it matches the Codespace issuer.")
+frontend.write_text(front.lstrip("\n"))
+frontend.chmod(0o600)
+print("[PASS] Frontend environment initialized; existing custom settings preserved")
 
 print("[PASS] Codespaces authentication configured")
 print("Keycloak:", settings["KEYCLOAK_PUBLIC_URL"])

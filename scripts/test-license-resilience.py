@@ -131,14 +131,11 @@ def main():
         "Business queues are not empty."
     )
 
-    for queue in [
-        "license-vault.order-paid.dead",
-        "order.license-events.dead"
-    ]:
-        ensure(
-            queue_counts(queue)[:2] == (0, 0),
-            f"Dead letter queue not empty: {queue}"
-        )
+    # Previous negative-event tests may intentionally retain dead letters.
+    # Compare counts, never purge existing broker evidence.
+    dead_baseline = {queue: queue_counts(queue)[:2] for queue in (
+        "license-vault.order-paid.dead", "order.license-events.dead"
+    )}
 
     t.MANAGER = t.login("catalog_manager")
     t.COORDINATOR = t.login("license_coordinator")
@@ -298,6 +295,8 @@ def main():
         "FT04D: Business queues drained successfully",
         t.wait_for(t.queue_idle, timeout=60),
     )
+    ensure(all(queue_counts(queue)[:2] == before for queue, before in dead_baseline.items()),
+           "Unexpected new dead-letter events during resilience test")
 
 
 if __name__ == "__main__":

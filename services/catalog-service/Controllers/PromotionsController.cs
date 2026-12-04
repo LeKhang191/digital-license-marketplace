@@ -12,6 +12,7 @@ namespace Catalog.Api.Controllers;
 [ApiController]
 [Authorize(Roles = "promotion_manager")]
 [Route("api/promotions")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class PromotionsController(CatalogDbContext db) : ControllerBase
 {
     public sealed record DraftInput(string Name, DateTimeOffset StartsAtUtc, DateTimeOffset EndsAtUtc, decimal DiscountPercent, int Revision = 0, IReadOnlyList<PromotionRule>? Rules = null, int? QuantityLimit = null, int? CustomerLimit = null, string? VoucherCode = null, decimal? VoucherAmount = null, int? StockTarget = null);
@@ -42,10 +43,26 @@ public sealed class PromotionsController(CatalogDbContext db) : ControllerBase
         (input.VoucherCode is null || EffectivePromotions.NormalizeCode(input.VoucherCode) is not null && input.QuantityLimit is not null && input.CustomerLimit is not null) &&
         (input.VoucherAmount is null || input.VoucherCode is not null && input.VoucherAmount > 0 && input.VoucherAmount <= 9999999999.99m && decimal.Round(input.VoucherAmount.Value, 2) == input.VoucherAmount);
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken ct, int page = 1)
+    public async Task<IActionResult> List(CancellationToken ct, int page = 1, bool summary = false)
     {
         if (page is < 1 or > 10000) return BadRequest();
-        return Ok(await db.Database.SqlQueryRaw<Draft>("SELECT * FROM promotion_drafts")
+        var query = db.Database.SqlQueryRaw<Draft>("SELECT * FROM promotion_drafts");
+        if (summary)
+        {
+            var now = DateTime.UtcNow;
+            var totals = await query.GroupBy(_ => 1).Select(g => new {
+                total = g.Count(), draft = g.Count(x => x.State == "DRAFT"),
+                scheduled = g.Count(x => x.State == "SCHEDULED" && x.StartsAtUtc > now),
+                active = g.Count(x => x.State == "SCHEDULED" && x.StartsAtUtc <= now && x.EndsAtUtc > now),
+                ended = g.Count(x => x.State == "SCHEDULED" && x.EndsAtUtc <= now),
+                stopped = g.Count(x => x.State == "STOPPED"),
+                flashSale = g.Count(x => x.QuantityLimit != null && x.VoucherCode == null),
+                voucher = g.Count(x => x.VoucherCode != null)
+            }).SingleOrDefaultAsync(ct);
+            if (totals is null) return Ok(new { total = 0, draft = 0, scheduled = 0, active = 0, ended = 0, stopped = 0, flashSale = 0, voucher = 0 });
+            return Ok(totals);
+        }
+        return Ok(await query
             .OrderByDescending(x => x.UpdatedAtUtc).ThenBy(x => x.Id).Skip((page - 1) * 20).Take(20).ToListAsync(ct));
     }
     [HttpPost]

@@ -25,7 +25,7 @@ docker compose stop catalog order
 bash scripts/migrate.sh
 
 echo '========== BUILD SERVICES =========='
-docker compose up -d --build --no-deps catalog order gateway license-vault
+docker compose up -d --build --no-deps catalog order gateway license-vault payment
 else
     echo "========== RESUME EXISTING BUILD =========="
     docker compose up -d --no-deps --no-build --force-recreate catalog order

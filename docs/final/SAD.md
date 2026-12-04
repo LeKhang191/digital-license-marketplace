@@ -1,41 +1,115 @@
-# Software Architecture Document — Digital License Marketplace
+# Software Architecture Document — Digital License Marketplace (Phase 5)
 
-**Baseline:** source_1.zip, 29/11/2026 + final monitoring/OpenAPI patch. This is a design description; see FINAL_ACCEPTANCE.md for runtime status and tests. Previous DLM_BaoVe diagrams 01–18 cover the core design; monitoring topology added in diagram 19 and runbook.
+**Phạm vi:** đồ án SOA bán game key, không có Partner API/reseller. Tài liệu thiết kế theo source sau Phase 4 và các patch Phase 5. Xem `FINAL_ACCEPTANCE.md` và `../PHASE5_SCOPE.md` để phân biệt tính năng đã triển khai, test đã chạy và giới hạn demo. Không tuyên bố production-ready.
 
-## Scope and requirements
+## 1. Kiến trúc và trách nhiệm
 
-Customer can browse catalog, checkout, pay via VNPay sandbox or DLM wallet, receive encrypted license and seek support/refund. Catalog Manager manages product/metadata; License Coordinator manages suppliers, batches, stock, replacement and defect support; Transaction Auditor handles payment/refund and assigned support. Partner API Client uses service capabilities through client credentials, separate partner wallet, idempotent order and signed callback. Support currently routes directly by category: L1 transfer/internal notes are out of implemented scope. Real Kinguin purchasing, real commercial settlement and production-grade availability are not claimed.
+```mermaid
+flowchart LR
+    UI[React/Vite] -->|OIDC PKCE| KC[Keycloak]
+    UI -->|JWT / REST| GW[Ocelot Gateway]
+    GW --> CA[Catalog]
+    GW --> OR[Order]
+    GW --> PA[Payment]
+    GW --> LV[License Vault]
+    GW --> SU[Support]
+    OR --> CA
+    OR --> LV
+    OR --> PA
+    SU --> OR
+    LV --> CA
+    CA --> DB1[(catalog_db)]
+    OR --> DB2[(order_db)]
+    PA --> DB3[(payment_db)]
+    LV --> DB4[(license_db)]
+    SU --> DB5[(support_db)]
+    PA <--> MQ[RabbitMQ]
+    OR <--> MQ
+    LV <--> MQ
+    MQ --> NO[Notification Worker]
+    NO --> DB6[(notification_db)]
+    NO -->|optional SMTP| MAIL[Mail provider]
+    PA <-->|public IPN / Sandbox| VNP[VNPay]
+    CA --> IGDB[IGDB / CheapShark]
+    SU --> JIRA[Jira optional]
+    MON[Prometheus / Grafana] -. private metrics .-> GW
+    MON -. private metrics .-> CA
+    MON -. private metrics .-> OR
+    MON -. private metrics .-> PA
+    MON -. private metrics .-> LV
+    MON -. private metrics .-> SU
+    MON -. private metrics .-> NO
+```
 
-Core four functions: Catalog, Order, Payment, License Delivery. Supporting functions: Identity, search/cart, support, notification. External services: Twitch OAuth/IGDB metadata, VNPay sandbox, Google broker (when configured), Jira, Gmail SMTP, Kinguin mock. A separate partner store simulator consumes DLM APIs; it does not own DLM database. Use case diagram 01.
+- ASP.NET Core/.NET 10 + EF Core, PostgreSQL 16, RabbitMQ, Keycloak 26, Ocelot, React/Vite. Notification là worker, không phải public REST API; Gateway/Keycloak không phải hai business microservice bổ sung.
+- 6 DB nghiệp vụ trên cùng PostgreSQL instance: cách ly ownership bằng DB/service, không join/FK xuyên DB. Shared infrastructure và tài khoản DB là giới hạn của demo.
+- REST cho truy vấn/điều phối đồng bộ; outbox + RabbitMQ cho luồng thanh toán, cấp key, hoàn tiền, thông báo. Delivery at-least-once, idempotency ở consumer, không tuyên bố distributed ACID/exactly-once.
+- Keycloak giữ identity, role và Google broker nếu cấu hình. Secret key được mã hóa tại Vault, fingerprint chống trùng, serial không phải secret hay căn cứ cấp quyền.
+- Catalog giữ giá tham khảo, quy tắc giá, metadata, variant, lịch mở bán, quốc gia, promotion và Wishlist/price alert. Order snapshot chính sách/giá để không lệ thuộc giá thay đổi sau mua.
+- Prometheus/Grafana là overlay private, 7 process targets (Gateway + 6 services), counters reset khi restart; không có exporter CPU/RAM/Postgres riêng hay SLA.
 
-## Architecture decisions
+## 2. ERD logic theo ownership
 
-| Decision | Rationale | Trade-off |
-|---|---|---|
-| ASP.NET Core + Ocelot | Existing .NET contracts, controllers, EF persistence; gateway exposes chosen upstream routes | Confirm .NET substitution for FastAPI with instructor; no framework migration |
-| Catalog isolated | Product metadata and price lifecycle distinct from order snapshot and key inventory | Catalog↔Vault REST dependency for partner stock and product validation; avoid cascading failure, existing bounded timeout |
-| Order orchestrator | Owns order transitions, fulfillment results and refund operations, not money or key plaintext | Distributed eventual consistency; intermediate states are expected |
-| Payment separate | Owns transaction, callback verification, wallet ledger, refund records | IPN delay and reconciliation required; never trust browser redirect |
-| License Vault separate | Secret material, encryption, deduplication, stock locks and replacement | Shared product IDs via contract; no cross-DB FK; not full reservation before payment |
-| Support separate | Ticket lifecycle/Jira mapping independently managed | Direct routing, not implemented L1 workflow; Jira cannot alone approve refund |
-| Notification worker | Asynchronous email/retries outside checkout latency | No business REST endpoint; SMTP configuration and verified email determine sends |
-| Keycloak | OIDC, JWT, RBAC, Google broker, client credentials | Identity service dependency, embedded volume/start-dev for demo, not production HA |
-| PostgreSQL logical DB per service | One instance saves homeserver resources while isolating ownership and schemas | Same app DB role and host; shared infrastructure failure and least-privilege limitation |
-| RabbitMQ + transactional outbox | Persist business state and event in same DB transaction; retry and idempotent consumers | At-least-once delivery; no claim of exactly-once or distributed ACID |
-| React browser cart | Cart does not need own service for demo; checkout revalidates server product/price | Storage local to browser/account; server is authoritative on payment/order |
-| Tailscale Funnel + Nginx | Public HTTPS without router port exposure, static frontend | Single homeserver; availability depends on host/network/Funnel |
-| Prometheus + Grafana | Rubric requires real service monitoring; dedicated internal 9091 listener, loopback dashboard | Process metrics reset on restart; no infra exporters/alerts in this patch |
+Sơ đồ dưới đây rút gọn các bảng chính, không phải danh sách toàn bộ cột hay FK vật lý. Các mũi tên xuyên DB là tham chiếu ID logic, không có ràng buộc PostgreSQL xuyên DB. Danh sách bảng tối thiểu và migration đầy đủ theo source: `MIGRATION_INDEX.md`.
 
-## Service contracts and data
+```mermaid
+erDiagram
+    PRODUCT_FAMILIES ||--o{ PRODUCTS : groups
+    PRODUCTS ||--o{ PRODUCT_PRICE_HISTORY : price_history
+    PRODUCTS ||--o{ PRODUCT_CATALOG_HISTORY : catalog_history
+    PRODUCTS ||--o{ WISHLIST_ITEMS : saved
+    WISHLIST_ITEMS ||--o{ WISHLIST_ALERTS : alerts
+    PROMOTION_DRAFTS ||--o{ PROMOTION_DRAFT_HISTORY : versions
+    ORDERS ||--o{ ORDER_ITEMS : contains
+    ORDERS ||--o{ PROMOTION_HOLDS : limits
+    ORDERS ||--o{ PREORDER_DELIVERY_HISTORY : changes
+    ORDERS ||--o{ REFUND_OPERATIONS : coordinates
+    SUPPLIERS ||--o{ LICENSE_IMPORT_BATCHES : supplies
+    LICENSE_IMPORT_BATCHES ||--o{ LICENSE_KEYS : imports
+    LICENSE_KEYS ||--o| MANAGED_ACTIVATIONS : mock_state
+    WALLETS ||--o{ WALLET_TRANSACTIONS : ledger
+    PAYMENTS ||--o{ REFUNDS : refunds
+    SUPPORT_TICKETS ||--o{ SUPPORT_MESSAGES : contains
+    SUPPORT_TICKETS ||--o{ SUPPORT_EXTERNAL_LINKS : external_link
+    PRODUCTS ||--o{ ORDER_ITEMS : logical_product_id
+    PRODUCTS ||--o{ LICENSE_KEYS : logical_product_id
+    ORDERS ||--o{ LICENSE_KEYS : logical_order_id
+    ORDERS ||--o{ PAYMENTS : logical_order_id
+    ORDERS ||--o{ NOTIFICATION_MESSAGES : logical_order_id
+```
 
-Use diagram 02/18 and six ERDs 03–08 plus 09 logical refs. 29 domain tables, 264 expected columns and 27 EF migration files at baseline; `schema-baseline.json` is machine-readable, `demo-schema-audit.py` checks runtime column types/nullability/PK and migration IDs. FK/unique indexes in same database, logical references across databases. Review runtime constraint output; no cross-service joins by service. `scripts/demo-db.sh` is read-only demonstration tooling, not application architecture. `API_ROUTES.md` records Gateway mapping; generated OpenAPI is downstream documentation, internal paths must not be publicly routed.
+Wishlist lưu CustomerId theo JWT `sub`, ProductId, LastPrice; unique customer/product. WishlistAlert lưu OldPrice/NewPrice, CreatedAtUtc và ReadAtUtc. Price drop worker ghi nhận giá công khai, không đọc voucher bí mật; cập nhật quan sát và alert trong transaction. Thông báo này là in-app, không đi qua SMTP.
 
-Synchronous REST for current product/stock, order eligibility, payment session and refund operations. Async exchange `marketplace.events` connects payment, order, allocation and notification. Payment succeeded → Order PAID → order.paid → Vault allocation → key.assigned/key.out_of_stock → Order COMPLETED or refund path; outbox retries and idempotency. Refund saga coordinates guards → payment wallet credit → license finalization → order status. See Sequence_diagrams.md and diagrams 10–17. Out-of-stock after payment is possible; auto-refund where eligible, not a promise of stock reservation.
+## 3. Luồng nghiệp vụ chính
 
-## Security and quality attributes
+```mermaid
+sequenceDiagram
+    actor C as Customer
+    participant O as Order
+    participant P as Payment
+    participant Q as RabbitMQ
+    participant L as License Vault
+    participant N as Notification
+    C->>O: Create order / expected total
+    O->>O: Validate catalog, price, stock, policy; snapshot
+    C->>O: Pay wallet
+    O->>P: Internal payment request
+    P->>P: Ledger debit + payment + outbox
+    P->>Q: Payment succeeded
+    Q->>O: Event (idempotent)
+    O->>Q: OrderPaid
+    Q->>L: Allocate encrypted keys
+    L->>Q: Assigned / out of stock
+    Q->>O: Fulfillment result
+    O->>Q: Completed / refund events
+    Q->>N: Persist message, optional SMTP
+    C->>L: Owned license reveal via Gateway
+```
 
-JWT verified per protected service; Keycloak role and ownership checked server-side. Internal service auth and non-public routes; HMAC verification on VNPay/partner webhook; partner idempotency; AES-GCM encryption and HMAC fingerprint for keys; no plaintext in logs. Keep secrets outside Git and do not share real DB dumps. GET reveal remains a side-effect compatibility endpoint; disclose REST risk rather than silently changing contract before demo. Error schemas not uniform; timeouts and limited IGDB retry, not global circuit breaker. No production SLA claimed. Monitoring endpoint excludes payloads and IDs; metrics access restricted to backend network, SSH tunnel for dashboard. OpenAPI generated JSON private; no Swagger UI or custom auth schema annotations. Browser gets gateway routes only.
+Pre-order lưu snapshot giá và giao hàng, giữ quota/key theo feature flags, có hủy/đợi kho/refund và lịch sử giao. Không bật pre-order VNPay. Promotion có scope/exclusion, giới hạn/voucher, snapshot checkout, cap atomic; capped promotion chỉ Wallet, không stack mặc định. Refund saga phối hợp guard, wallet credit, hoàn tất key; key đã reveal không được refund tự động như key chưa reveal. Key lỗi đi qua support/replacement/refund policy.
 
-## Deployment & verification
+## 4. Bảo mật, hiệu năng, giới hạn
 
-HPP14 local test → Git commit/push → khenserver fast-forward → compose build + targeted recreate. PostgreSQL/RabbitMQ/Keycloak persistent volumes; Nginx static frontend, Tailscale public HTTPS; no reset volumes. Monitoring overlay additive, no schema migration for this patch. Backup before curation and migrations; review exact source/runtime schema. See FINAL_ACCEPTANCE.md for deployment, test sequence, data cleanup and limits. `Kich_ban_demo.md` for detailed live demonstration. Rubric points require evidence not code presence: use architecture/use case/ERD, actual HTTP/RabbitMQ, ownership and DB evidence, public demo, monitoring targets and graphs, test logs at same SHA.
+Server-side JWT/role/ownership; private internal endpoints; key encryption/fingerprint; idempotent payment/refund/event; signature VNPay; CSV formula injection; no-store cho dữ liệu riêng tư. Không gửi credential/key/DB dump trong log chia sẻ. Không claim audit độc lập hoặc pentest toàn diện. Local demo flags mặc định tắt; Keycloak start-dev, single host và snapshot recovery là các giới hạn. Frontend lazy loading chia bundle theo trang, các truy vấn/exports có phân trang. CSV tối đa 100.000 dòng, phát hiện thay đổi ID/count nhưng không cung cấp snapshot ACID xuyên trang.
+
+Chi tiết API: `API_ROUTES.md` (sinh từ Gateway). Tài liệu lịch sử, sơ đồ cũ và schema-baseline trước Phase 4 không được dùng làm căn cứ trạng thái hiện tại. Xem `../FINAL_HANDOVER.md` để demo theo role, vận hành, recovery và nghiệm thu.

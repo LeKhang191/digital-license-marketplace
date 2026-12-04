@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Contracts.Events;
@@ -178,6 +179,7 @@ public sealed class LicenseAllocationService(
         if (previous is null) db.AllocationResults.Add(result);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        if (result.Status == "ASSIGNED") DlmMetrics.BusinessEvent("licenses_assigned");
         log.LogInformation("Order {OrderId} allocation result: {Status}", message.OrderId, result.Status);
     }
 

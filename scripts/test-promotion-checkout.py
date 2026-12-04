@@ -4,6 +4,7 @@ import runpy
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from test_local import require_local
+from urllib.parse import urlencode
 r = runpy.run_path(str(Path(__file__).with_name('test-cart-checkout.py')))
 w, t, subject = r['w'], r['t'], r['subject']
 count = 0
@@ -74,6 +75,17 @@ def main():
         after=t.request('GET','/wallet/me',customer)['balance']
         check('Wallet debits exactly locked amount',before-after==140000)
         check('Wallet ledger reconciles',w.ledger_consistent(cid))
+        auditor = t.login('transaction_auditor')
+        check('Auditor sees paid promotion order', t.wait_for(lambda: any(x['id']==order['id'] for x in t.request('GET','/transactions?pageSize=100',auditor)['items'])))
+        row = next(x for x in t.request('GET','/transactions?pageSize=100',auditor)['items'] if x['id']==order['id'])
+        check('Multi-key discount counted once per key', row['discountAmount']==60000 and row['totalAmount']==140000)
+        paid = row['paidAtUtc']
+        def audit(**params):
+            return t.request('GET','/transactions?'+urlencode({'pageSize':100,**params}),auditor)['items']
+        check('Inclusive lower payment date', any(x['id']==order['id'] for x in audit(**{'from':paid})))
+        check('Exclusive upper payment date', all(x['id']!=order['id'] for x in audit(toExclusive=paid)))
+        check('Invalid payment interval rejected', w.api('GET','/transactions?'+urlencode({'from':paid,'toExclusive':paid}),auditor)[0]==400)
+        check('Customer cannot access audit report', w.api('GET','/transactions',customer)[0]==403)
     finally:
         for row in list(campaigns): stop(row)
     print(f'TOTAL: {count} PASS | 0 FAIL')

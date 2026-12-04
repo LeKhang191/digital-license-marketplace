@@ -1,3 +1,4 @@
+using Marketplace.Shared.Monitoring;
 
 using LicenseVault.Api.Application.DTOs;
 using LicenseVault.Api.Application.Interfaces;
@@ -107,6 +108,7 @@ public sealed class LicenseService(
         batch.Invalid = invalid;
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        if (imported > 0) DlmMetrics.BusinessEvent("license_import_batch");
 
         return new ImportLicensesResponse(
             productId,

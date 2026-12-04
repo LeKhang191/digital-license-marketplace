@@ -1,5 +1,7 @@
 # Sequence diagrams — DLM (source_1.zip)
 
+> **Tài liệu lịch sử trước Phase 4.** Không áp dụng phần Partner API đã loại bỏ, hoặc số bảng/migration cũ. Dùng [FINAL_HANDOVER](../FINAL_HANDOVER.md) và [SAD hiện hành](SAD.md) cho phạm vi Phase 5.
+
 Các sơ đồ Mermaid dưới đây thể hiện luồng hiện có trong source, không phải xác nhận runtime. Xem `Kich_ban_demo.md` để biết bước kiểm chứng. Gateway được lược ở một số message để dễ đọc; API public đi qua Ocelot, nội bộ không đi qua public Gateway. Không có transaction/FK xuyên DB.
 
 ## 1. Login OIDC / PKCE

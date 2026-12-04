@@ -20,7 +20,7 @@ Giữ `.env` hiện có; mẫu là `scripts/.env.example`. Không commit credent
 
 | Service | Database | Trách nhiệm |
 |---|---|---|
-| Catalog | catalog_db | Sản phẩm, IGDB metadata |
+| Catalog | catalog_db | Game/variant, metadata, pricing, promotion, Wishlist/price alerts |
 | Order | order_db | Đơn, fulfillment, điều phối refund |
 | Payment | payment_db | VNPay Sandbox, ví, thanh toán/refund |
 | License Vault | license_db | Nhà cung cấp, kho key mã hóa, cấp/đổi key |
@@ -34,7 +34,6 @@ Giữ `.env` hiện có; mẫu là `scripts/.env.example`. Không commit credent
 ```bash
 (cd frontend && npm test && npm run build)
 bash scripts/test-frontend-extra.sh
-python3 scripts/test-external-store-demo.py
 dotnet run --project tests/igdb-provider/IgdbProvider.Tests.csproj
 python3 scripts/demo-schema-audit.py
 bash scripts/demo-regression.sh --list
@@ -51,5 +50,9 @@ Các suite tích hợp cần stack local, tài khoản và fixture riêng; một
 - [Gateway route inventory](docs/final/API_ROUTES.md)
 - [Sequence diagrams](docs/final/Sequence_diagrams.md)
 - [B2C cutover and legacy Partner API retirement](docs/B2C_CUTOVER.md)
+
+Bắt đầu từ [tài liệu bàn giao Phase 5](docs/FINAL_HANDOVER.md) và [nghiệm thu cuối](docs/final/FINAL_ACCEPTANCE.md). API/migration inventory được sinh bằng `python3 scripts/final-docs.py --write`.
+
+Xem [Phase 5 release technical checks](docs/PHASE5_RELEASE.md) để kiểm thử local, SMTP, backup/restore và phạm vi VNPay homeserver.
 
 Compose monitoring là overlay tùy chọn; dashboard và OpenAPI admin listener không public. Chưa xem kết quả build và nghiệm thu phiên bản triển khai là PASS nếu chưa có log thực tế.

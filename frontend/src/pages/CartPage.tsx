@@ -15,18 +15,26 @@ export function CartPage() {
   const { items, totalCount, updateQuantity, removeItem, clearCart } = useCart();
   const [live, setLive] = useState<Record<string, Product>>({});
   const [stock, setStock] = useState<Record<string, number> | null>(null);
+  const [verifiedItems, setVerifiedItems] = useState<typeof items | null>(null);
+  const [checkError, setCheckError] = useState(false);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    if (items.length === 0) { setLive({}); setStock(null); return; }
+    setVerifiedItems(null); setCheckError(false); setStock(null); setLive({});
+    if (!items.length) return;
     let cancelled = false;
     const ids = items.map(i => i.productId);
-    Promise.all(ids.map(id => getProduct(id).then(p => [id, p] as const).catch(() => null)))
-      .then(rows => { if (!cancelled) setLive(Object.fromEntries(rows.filter((r): r is readonly [string, Product] => r !== null))); });
-    getVariantAvailability(ids)
-      .then(counts => { if (!cancelled) setStock(counts); })
-      .catch(() => { if (!cancelled) setStock(null); });
+    Promise.all([Promise.all(ids.map(id => getProduct(id))), getVariantAvailability(ids)])
+      .then(([products, counts]) => {
+        if (cancelled) return;
+        if (ids.some(id => !Object.prototype.hasOwnProperty.call(counts, id))) throw new Error("Incomplete stock response");
+        setLive(Object.fromEntries(products.map(p => [p.id, p])));
+        setStock(counts); setVerifiedItems(items);
+      }).catch(() => { if (!cancelled) setCheckError(true); });
     return () => { cancelled = true; };
-  }, [items]);
+  }, [items, revision]);
+
+  const verified = verifiedItems === items && stock !== null && items.every(i => !!live[i.productId]);
 
   const itemPrice = (id: string, fallback: number) => live[id]?.price ?? fallback;
   const liveTotal = items.reduce((sum, i) => sum + itemPrice(i.productId, i.price) * i.quantity, 0);
@@ -138,6 +146,10 @@ export function CartPage() {
               </div>
             </div>
 
+            {!verified && <div className="alert" role="status" style={{ marginTop: 12 }}>
+              {checkError ? t("Không xác minh được giá hoặc tồn kho (có thể game đã ngừng bán). Giá tạm tính chưa được xác nhận.", "Could not verify price or stock (a game may be unavailable). Subtotal is unconfirmed.") : t("Đang xác minh giá và tồn kho...", "Verifying price and stock...")}
+              {checkError && <button type="button" className="btn btn-secondary" onClick={() => { setCheckError(false); setVerifiedItems(null); setRevision(n => n + 1); }}>{t("Thử lại", "Retry")}</button>}
+            </div>}
             {priceChanged && (
               <div className="alert" style={{ marginTop: 12 }}>
                 {t("Giá một số sản phẩm vừa thay đổi theo cửa hàng; thanh toán sẽ dùng giá mới nhất từ hệ thống.", "Some product prices changed; checkout uses the latest server prices.")}
@@ -157,7 +169,7 @@ export function CartPage() {
                 type="button"
                 className="btn"
                 style={{ width: "100%", marginTop: 16 }}
-                disabled={overLimit || hasUnavailable}
+                disabled={!verified || overLimit || hasUnavailable}
                 onClick={() => navigate("/checkout")}
               >
                 {t("Đăng nhập để thanh toán", "Sign in to Checkout")}
@@ -171,7 +183,7 @@ export function CartPage() {
                 type="button"
                 className="btn"
                 style={{ width: "100%", marginTop: 16 }}
-                disabled={overLimit || hasUnavailable}
+                disabled={!verified || overLimit || hasUnavailable}
                 onClick={() => navigate("/checkout")}
               >
                 {t("Tiến hành thanh toán", "Proceed to Checkout")}

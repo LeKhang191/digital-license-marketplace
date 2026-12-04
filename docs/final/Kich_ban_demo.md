@@ -1,5 +1,7 @@
 # Digital License Marketplace — Kịch bản demo & bảo vệ SOA
 
+> **Tài liệu lịch sử trước Phase 4.** Không áp dụng phần Partner API đã loại bỏ, hoặc số bảng/migration cũ. Dùng [FINAL_HANDOVER](../FINAL_HANDOVER.md) và [SAD hiện hành](SAD.md) cho phạm vi Phase 5.
+
 **Baseline:** source_1.zip ngày 29/11/2026. Tài liệu thiết kế hiện hành, không vẽ tính năng mới chưa có. ZIP không có Git metadata nên không tự gán commit; trên máy demo ghi `git rev-parse HEAD`. Bản đánh giá Markdown có vài mô tả cũ, code là nguồn quyết định. Không build .NET/Docker ở môi trường soạn tài liệu; tất cả kết quả bên dưới là kỳ vọng trừ khi ghi rõ đã có bằng chứng lịch sử.
 
 ## 1. Rubric và thứ tự ưu tiên

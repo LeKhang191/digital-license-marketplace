@@ -1,3 +1,4 @@
+import { WishlistButton } from "../components/WishlistButton";
 import { LicensePolicySummary } from "../components/LicenseActivation";
 
 import { regionLabel } from "./regionPolicy";
@@ -13,12 +14,6 @@ import { ProductArtwork, ProductCard } from "../components/ProductCard";
 import { vnd } from "../components/format";
 import { useLanguage } from "../i18n/LanguageContext";
 import { discountPercent, relatedProducts } from "./storefrontFilters";
-
-const WISHLIST_KEY = "dlm_wishlist_v1";
-function readWishlist(): string[] {
-  try { const raw = JSON.parse(localStorage.getItem(WISHLIST_KEY) || "[]"); return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : []; }
-  catch { return []; }
-}
 
 export function ProductPage() {
   const { id } = useParams();
@@ -42,8 +37,6 @@ export function ProductPage() {
   const [error, setError] = useState<string | null>(null);
   const [addedNotice, setAddedNotice] = useState(false);
   const [activeShot, setActiveShot] = useState(0);
-  const [wishlist, setWishlist] = useState<string[]>(readWishlist);
-
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -56,6 +49,7 @@ export function ProductPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
 
     setProduct(null);
     setVariants([]);
@@ -76,9 +70,15 @@ export function ProductPage() {
         const items = await listVariants(data.id).catch(() => [data]);
         if (cancelled) return;
         setVariants(items);
-        listProducts({ page: 1 }).then(res => {
-          if (!cancelled) setRelated(relatedProducts(data, res.items, 4));
-        }).catch(() => {});
+        void (async () => {
+          const all = new Map<string, Product>();
+          for (let page = 1; page <= 5; page++) {
+            const res = await listProducts({ page, signal: controller.signal });
+            res.items.forEach(p => all.set(p.id, p));
+            if (res.pageSize <= 0 || page * res.pageSize >= res.total) break;
+          }
+          if (!cancelled) setRelated(relatedProducts(data, [...all.values()], 4));
+        })().catch(() => {});
         try {
           const counts = await getVariantAvailability([data.id, ...items.map(v => v.id)]);
           if (!cancelled) setStock(counts);
@@ -90,6 +90,7 @@ export function ProductPage() {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [id]);
 
@@ -123,14 +124,6 @@ export function ProductPage() {
   const available = product ? stock[product.id] : undefined;
   const maxQuantity = Math.max(1, Math.min(10, available ?? 1));
   const total = product ? product.price * quantity : 0;
-  const inWishlist = product ? wishlist.includes(product.id) : false;
-  function toggleWishlist() {
-    if (!product) return;
-    const next = inWishlist ? wishlist.filter(x => x !== product.id) : [...wishlist, product.id];
-    setWishlist(next);
-    try { localStorage.setItem(WISHLIST_KEY, JSON.stringify(next)); } catch {}
-  }
-
   return (
     <div className="container">
       <div className="product-back">
@@ -188,12 +181,7 @@ export function ProductPage() {
             {product.promotion && discountPercent(product) > 0 && <><del className="muted" style={{ marginRight: 8 }}>{vnd(product.promotion.basePrice)}</del><span className="badge-promo" style={{ marginRight: 8 }}>-{discountPercent(product)}%</span></>}
             {vnd(product.price)}
           </p>
-          <div className="row" style={{ marginBottom: 12, alignItems: "center" }}>
-            <button type="button" className="btn btn-secondary" aria-pressed={inWishlist} onClick={toggleWishlist}>
-              {inWishlist ? t("★ Đã lưu yêu thích", "★ Saved to wishlist") : t("☆ Lưu yêu thích", "☆ Save to wishlist")}
-            </button>
-            {inWishlist && <span className="muted" style={{ fontSize: 12 }}>{t("Lưu trên trình duyệt này (chưa đồng bộ tài khoản)", "Saved on this browser (local only)")}</span>}
-          </div>
+          <WishlistButton productId={product.id} />
 
           {!ready ? (
             <p className="muted">

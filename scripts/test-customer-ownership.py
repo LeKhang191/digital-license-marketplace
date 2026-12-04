@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from test_local import require_local, account_password
+from final_fixture import demo_license
 
 import importlib.util
 import base64
@@ -73,6 +74,7 @@ print("===== CUSTOMER A =====")
 username_a = "test-user1"
 
 token_a, subject_a = login_customer(username_a)
+fixture = demo_license(t, token_a)
 
 status, licenses_a = request(
     "/licenses/me", token_a
@@ -83,7 +85,7 @@ if status != 200 or not licenses_a:
         "[STOP] Customer A must have assigned licenses."
     )
 
-target = licenses_a[0]
+target = next(x for x in licenses_a if x["id"] == fixture["id"])
 
 license_id = target["id"]
 order_id = target["orderId"]
@@ -120,7 +122,7 @@ check(
     "TC02 - Owner can reveal key",
     status == 200
     and isinstance(result, dict)
-    and bool(result.get("licenseKey"))
+    and str(result.get("licenseKey", "")).startswith("DEMO-ALLOC-")
 )
 
 # Do not print or retain plaintext keys.
@@ -248,7 +250,7 @@ check(
     "TC11 - Owner access remains intact",
     status == 200
     and isinstance(result, dict)
-    and bool(result.get("licenseKey"))
+    and str(result.get("licenseKey", "")).startswith("DEMO-ALLOC-")
 )
 
 del result

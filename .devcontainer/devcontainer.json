@@ -6,15 +6,13 @@
       "moby": false
     },
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "22"
+      "version": "24"
     }
   },
   "forwardPorts": [
     5173,
     8000,
-    8081,
-    15672,
-    8002
+    8081
   ],
   "portsAttributes": {
     "5173": {
@@ -31,11 +29,11 @@
     },
     "15672": {
       "label": "RabbitMQ",
-      "onAutoForward": "silent"
+      "onAutoForward": "ignore"
     },
     "8002": {
       "label": "Jira Webhook",
-      "onAutoForward": "notify"
+      "onAutoForward": "ignore"
     }
   },
   "remoteUser": "vscode",

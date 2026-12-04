@@ -32,8 +32,15 @@ def main():
 
     require_local()
 
-    username = input("RabbitMQ username: ")
-    password = getpass.getpass("RabbitMQ password: ")
+    # Read credentials in memory from the already verified local broker; never print them.
+    from subprocess import check_output
+    def broker_env(name):
+        return check_output(['docker', 'compose', 'exec', '-T', 'rabbitmq',
+                             'printenv', name], text=True).rstrip('\n')
+    username = broker_env('RABBITMQ_DEFAULT_USER')
+    password = broker_env('RABBITMQ_DEFAULT_PASS')
+    if not username or not password:
+        raise SystemExit('[STOP] Missing local RabbitMQ credentials')
 
     mq.AUTH = base64.b64encode(
         f"{username}:{password}".encode()

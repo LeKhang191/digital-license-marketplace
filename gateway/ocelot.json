@@ -1,6 +1,34 @@
 {
   "Routes": [
     {
+      "DownstreamPathTemplate": "/api/wishlist",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/wishlist",
+      "UpstreamHttpMethod": ["GET"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/wishlist/alerts",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/wishlist/alerts",
+      "UpstreamHttpMethod": ["GET"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/wishlist/alerts/{id}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/wishlist/alerts/{id}",
+      "UpstreamHttpMethod": ["PUT"]
+    },
+    {
+      "DownstreamPathTemplate": "/api/wishlist/{id}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [{ "Host": "catalog", "Port": 8080 }],
+      "UpstreamPathTemplate": "/api/catalog/wishlist/{id}",
+      "UpstreamHttpMethod": ["PUT", "DELETE"]
+    },
+    {
       "DownstreamPathTemplate": "/api/licenses/promotion-stock",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [{ "Host": "license-vault", "Port": 8080 }],

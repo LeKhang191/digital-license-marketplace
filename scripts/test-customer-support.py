@@ -3,6 +3,7 @@
 import importlib.util
 import uuid
 from pathlib import Path
+from final_fixture import demo_license
 from urllib.error import HTTPError
 
 spec = importlib.util.spec_from_file_location(
@@ -43,14 +44,7 @@ other = t.login("test-user2")
 coordinator = t.login("license_coordinator")
 auditor = t.login("transaction_auditor")
 
-licenses = t.request("GET", "/licenses/me", customer)
-
-if not licenses:
-    raise SystemExit(
-        "[STOP] Customer has no delivered license."
-    )
-
-license = licenses[0]
+license = demo_license(t, customer)
 
 base = "/support/tickets"
 

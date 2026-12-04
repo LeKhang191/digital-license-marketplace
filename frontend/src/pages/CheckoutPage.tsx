@@ -46,11 +46,12 @@ export function CheckoutPage() {
       return;
     }
     let cancelled = false;
+    const controller = new AbortController();
     setLoadingProduct(true);
     setBuyNowItem(null);
     setDeliveryAt(null);
     setError("");
-    getProduct(buyNowId)
+    getProduct(buyNowId, undefined, controller.signal)
       .then((p) => {
         if (!cancelled) {
           if (isPreorder && !isPreorderOpen(p.preorderPlan)) {
@@ -76,19 +77,21 @@ export function CheckoutPage() {
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [buyNowId, buyNowQty, isPreorder]);
 
   useEffect(() => {
     if (isBuyNow) return;
     let cancelled = false;
+    const controller = new AbortController();
     setQuotedCart(null);
     Promise.all(cartItems.map(async item => {
-      const product = await getProduct(item.productId);
+      const product = await getProduct(item.productId, undefined, controller.signal);
       return { item: { ...item, price: product.price }, limited: product.promotion?.quantityLimit != null };
     })).then(rows => { if (!cancelled) { setQuotedCart(rows.map(r => r.item)); setLimited(rows.some(r => r.limited)); } })
       .catch(() => { if (!cancelled) setError("Không thể cập nhật giá giỏ hàng. Vui lòng tải lại trang."); });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; controller.abort(); };
   }, [isBuyNow, cartItems]);
 
   useEffect(() => {

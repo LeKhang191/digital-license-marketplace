@@ -7,3 +7,11 @@
 .env.*
 backups/
 **/dist/
+
+/refactor-*.txt
+/refactor-*.zip
+/*.txt
+/*.zip
+/*.patch
+**/*.log
+**/.env.local

@@ -61,12 +61,13 @@ def retry_count(order_id):
 
 
 def order_event_published(order_id):
-    return t.published(
-        "order_db",
-        "outbox_messages",
-        "AggregateId",
-        order_id,
-    )
+    return t.sql("order_db", f"""
+        SELECT count(*)
+        FROM outbox_messages
+        WHERE "AggregateId" = {t.literal(order_id)}
+          AND "RoutingKey" = 'order.paid'
+          AND "PublishedAtUtc" IS NOT NULL;
+    """) == "1"
 
 
 def completed(order_id):
@@ -178,14 +179,25 @@ def main():
         "RabbitMQ did not recover."
     )
 
+    recovered = t.wait_for(
+        lambda: completed(o1) and order_event_published(o1),
+        timeout=180,
+    )
     t.check(
         "FT03: Order completed automatically after recovery",
-        t.wait_for(
-            lambda: completed(o1)
-            and order_event_published(o1),
-            timeout=180,
-        ),
+        recovered,
     )
+    if not recovered:
+        print("FT03 diagnostics:",
+              "status=", t.order_status(o1),
+              "fulfillment=", t.fulfillment(o1),
+              "assigned=", t.assigned_count(o1),
+              "paid_published=", order_event_published(o1),
+              "retry_count=", retry_count(o1),
+              flush=True)
+        print("FT03 queue counts:",
+              queue_counts("license-vault.order-paid"),
+              queue_counts("order.license-events"), flush=True)
 
     ensure(
         t.wait_for(consumers_ready, timeout=90),
@@ -250,12 +262,22 @@ def main():
             "RabbitMQ failed after recreate."
         )
 
-        survived = (
-            broker_node() == node_before
-            and queue_counts(
-                "license-vault.order-paid"
-            )[:2] == (1, 0)
-        )
+        def retained_message_ready():
+            try:
+                return (
+                    broker_node() == node_before
+                    and queue_counts("license-vault.order-paid") == (1, 0, 0)
+                )
+            except Exception:
+                return False
+
+        # check_running alone does not guarantee restored queue counters.
+        # Both publisher and consumer remain stopped during this bounded wait.
+        survived = t.wait_for(retained_message_ready, timeout=90)
+        print("FT04 expected node:", node_before, flush=True)
+        print("FT04 actual node:", broker_node(), flush=True)
+        print("FT04 queue (ready, unacked, consumers):",
+              queue_counts("license-vault.order-paid"), flush=True)
 
         t.check(
             "FT04: Persistent message survives broker recreate",

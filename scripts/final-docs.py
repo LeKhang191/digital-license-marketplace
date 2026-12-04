@@ -62,19 +62,30 @@ def documents():
 
 def audit():
     def query(db, sql):
-        result = subprocess.run(['docker','compose','exec','-T','-e','PGOPTIONS=-c default_transaction_read_only=on',
+        result = subprocess.run(['docker','compose','exec','-T','-e','PGOPTIONS=-c default_transaction_read_only=on -c statement_timeout=15000',
              'postgres','psql','-X','-U','app','-d',db,'-v','ON_ERROR_STOP=1','-Atc',sql], cwd=ROOT, capture_output=True, text=True, check=True, timeout=40)
         return set(result.stdout.splitlines())
     failed = 0
     ids = migration_ids()
     for db, tables in TABLES.items():
-        actual = query(db, "SELECT tablename FROM pg_tables WHERE schemaname='public'")
-        missing = set(tables.split()) - actual
-        if db in ids:
-            actual_ids = query(db, 'SELECT "MigrationId" FROM "__EFMigrationsHistory"')
-            absent = set(ids[db]) - actual_ids
-        else:
-            absent = set()
+        try:
+            actual = query(db, "SELECT tablename FROM pg_tables WHERE schemaname='public'")
+            missing = set(tables.split()) - actual
+            if db in ids:
+                if '__EFMigrationsHistory' not in actual:
+                    absent = set(ids[db])
+                else:
+                    actual_ids = query(db, 'SELECT "MigrationId" FROM "__EFMigrationsHistory"')
+                    absent = set(ids[db]) - actual_ids
+            else:
+                absent = set()
+        except (subprocess.SubprocessError, OSError) as exc:
+            print('[BLOCKED]', db, type(exc).__name__)
+            failed += 1
+            continue
+        extra = actual - set(tables.split()) - {'__EFMigrationsHistory'}
+        if extra:
+            print('[REVIEW]', db, 'additional tables', sorted(extra))
         if missing or absent:
             print('[FAIL]',db,'missing tables',sorted(missing),'missing migrations',sorted(absent))
             failed += 1
@@ -86,9 +97,11 @@ def audit():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
-    for flag in ('write','check','audit'):
+    for flag in ('write','check','audit','dashboard-audit'):
         group.add_argument('--'+flag, action='store_true')
     args = parser.parse_args()
+    if args.dashboard_audit:
+        return audit()
     if args.audit:
         from test_local import require_local
         require_local()

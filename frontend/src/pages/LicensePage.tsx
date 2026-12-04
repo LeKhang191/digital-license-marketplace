@@ -246,12 +246,13 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
     if (!ready || !isLicenseCoordinator) return;
 
     let cancelled = false;
+    const controller = new AbortController();
 
     async function loadDashboard() {
       setLoading(true);
 
       try {
-        const first = await listProducts({ page: 1 });
+        const first = await listProducts({ page: 1, pageSize: 100, signal: controller.signal });
 
         const items = [...first.items];
 
@@ -260,15 +261,15 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
         );
 
         for (let page = 2; page <= lastPage; page++) {
-          const response = await listProducts({ page });
+          const response = await listProducts({ page, pageSize: 100, signal: controller.signal });
           items.push(...response.items);
         }
 
         if (isImport) {
-          const early = await listEarlyInventoryProducts(1);
+          const early = await listEarlyInventoryProducts(1, controller.signal);
           const scheduled = [...early.items];
           for (let page = 2; page <= Math.ceil(early.total / early.pageSize); page++) {
-            scheduled.push(...(await listEarlyInventoryProducts(page)).items);
+            scheduled.push(...(await listEarlyInventoryProducts(page, controller.signal)).items);
           }
           const known = new Set(items.map(p => p.id));
           for (const p of scheduled) {
@@ -276,7 +277,8 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
           }
         }
 
-        const stock = await listLicenseInventory();
+        if (cancelled) return;
+        const stock = await listLicenseInventory(controller.signal);
 
         if (cancelled) return;
 
@@ -309,6 +311,7 @@ export function LicensePage({ view = "inventory" }: { view?: "inventory" | "impo
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [isInventory, isImport, ready, isLicenseCoordinator, refreshVersion]);
 

@@ -1,18 +1,18 @@
 
 import { api } from "./client";
+import { mapBatches } from "./batches";
 
 import type {
   LicenseInventory,
   LicenseKey,
-  ImportLicensesRequest,
   ImportLicensesResponse,
 } from "./types";
 
-export function listLicenseInventory() {
+export function listLicenseInventory(signal?: AbortSignal) {
   return api<LicenseInventory[]>(
     "/licenses/inventory",
     {
-      auth: true,
+      auth: true, signal,
     },
   );
 }
@@ -22,19 +22,6 @@ export function listProductLicenses(productId: string) {
     `/licenses/products/${productId}`,
     {
       auth: true,
-    },
-  );
-}
-
-export function importLicenses(
-  data: ImportLicensesRequest,
-) {
-  return api<ImportLicensesResponse>(
-    "/licenses/import",
-    {
-      method: "POST",
-      auth: true,
-      body: JSON.stringify(data),
     },
   );
 }
@@ -160,11 +147,10 @@ export const listSupplierBatches = (id: string) => api<ImportBatch[]>(`/licenses
 export interface ReplacementHistoryItem { ticketId: string; oldLicenseId: string; newLicenseId: string; createdAtUtc: string }
 export const listReplacementHistory = (productId: string) => api<ReplacementHistoryItem[]>(`/licenses/replacement-history/${encodeURIComponent(productId)}`, { auth: true, cache: "no-store" });
 
-export async function getVariantAvailability(ids: string[]): Promise<Record<string, number>> {
+export async function getVariantAvailability(ids: string[], signal?: AbortSignal): Promise<Record<string, number>> {
   const unique = [...new Set(ids)];
-  const chunks = Array.from({length: Math.ceil(unique.length / 100)}, (_, i) => unique.slice(i*100, (i+1)*100));
-  const responses = await Promise.all(chunks.map(productIds => api<{items: {productId: string; available: number}[]}>(
-    "/licenses/availability/batch", {method: "POST", cache: "no-store", body: JSON.stringify({productIds})})));
+  const responses = await mapBatches(unique, 100, 3, productIds => api<{items: {productId: string; available: number}[]}>(
+    "/licenses/availability/batch", {method: "POST", cache: "no-store", signal, body: JSON.stringify({productIds})}), signal);
   return Object.fromEntries(responses.flatMap(r => r.items.map(i => [i.productId, i.available])));
 }
 

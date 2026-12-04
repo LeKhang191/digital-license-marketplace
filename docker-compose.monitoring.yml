@@ -35,6 +35,11 @@ services:
       - "127.0.0.1:${PROMETHEUS_HOST_PORT:-19090}:9090"
     networks: [backend]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
   grafana:
     image: grafana/grafana:13.3.2
     environment:
@@ -53,6 +58,11 @@ services:
     networks: [backend]
     depends_on: [prometheus]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 volumes:
   prometheus_data:
   grafana_data:

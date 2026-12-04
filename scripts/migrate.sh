@@ -69,7 +69,7 @@ check_database() {
     if [[ "$history_exists" != "1" ]]; then
         echo "[ERROR] $database has existing tables."
         echo "[ERROR] Migration history is missing."
-        echo "Review docs/DATABASE_MIGRATIONS.md."
+        echo "Review docs/final/MIGRATION_INDEX.md."
         return 1
     fi
 

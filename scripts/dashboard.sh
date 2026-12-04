@@ -60,27 +60,16 @@ SQL
     return "$rc"
 }
 db_check() {
-    local db expected values table rc=0
-    for db in "${DBS[@]}"; do
-        case "$db" in
-            catalog_db) expected="products" ;;
-            order_db) expected="orders order_items refund_operations fulfillment_results outbox_messages" ;;
-            payment_db) expected="payments refunds wallets wallet_transactions wallet_topups outbox_messages" ;;
-            license_db) expected="license_keys suppliers license_import_batches license_replacements allocation_results license_refund_guards supplier_api_configurations supplier_product_mappings kinguin_mock_orders" ;;
-            support_db) expected="support_tickets support_messages support_external_links" ;;
-            notification_db) expected="notification_messages" ;;
-        esac
-        section "$db / Expected application tables (source snapshot)"
-        values=""
-        for table in $expected; do
-            values+="${values:+,}('$table')"
-        done
-        query "$db" "WITH expected(name) AS (VALUES $values), actual AS (SELECT table_name::text AS name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name <> '__EFMigrationsHistory') SELECT coalesce(e.name,a.name) AS \"Table\", CASE WHEN e.name IS NULL THEN 'EXTRA' WHEN a.name IS NULL THEN 'MISSING' ELSE 'OK' END AS \"Check\" FROM expected e FULL JOIN actual a USING (name) ORDER BY 1;" || rc=1
-    done
+    section 'Current required tables and EF migration history'
+    COMPOSE_FILE="${COMPOSE_FILE:-$(if [[ ${CODESPACES:-false} == true ]]; then printf '%s' docker-compose.yml:docker-compose.auth-proxy.yml; else printf '%s' docker-compose.yml; fi)}" \
+        python3 scripts/final-docs.py --dashboard-audit || return 1
     section 'Notification / Detail column check'
-    query notification_db "SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='notification_messages' AND column_name='Detail') THEN 'OK' ELSE 'MISSING - check migrations' END AS \"Detail column\";" || rc=1
-    return "$rc"
+    local result
+    result=$(query notification_db "SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='notification_messages' AND column_name='Detail') THEN 'OK' ELSE 'MISSING' END AS \"Detail column\";") || return 1
+    printf '%s\n' "$result"
+    [[ $result != *MISSING* ]]
 }
+
 db_schema() {
     local db rc=0
     for db in "${DBS[@]}"; do
@@ -481,11 +470,29 @@ run() {
                 printf '\n%s\n' "$db"
                 query "$db" "SELECT count(*) FILTER (WHERE table_name <> '__EFMigrationsHistory') AS \"Application tables\", count(*) FILTER (WHERE table_name = '__EFMigrationsHistory') AS \"EF history\" FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';" || return 1
             done ;;
+        wishlist)
+            section 'Wishlist / Price Alerts (aggregate only)'
+            query catalog_db 'SELECT count(*) AS "Saved games", count(DISTINCT "CustomerId") AS "Customers" FROM wishlist_items;' || return 1
+            query catalog_db 'SELECT count(*) AS "Alerts", count(*) FILTER (WHERE "ReadAtUtc" IS NULL) AS "Unread" FROM wishlist_alerts;' ;;
+        promotions)
+            section 'Promotion lifecycle (not campaign effectiveness)'
+            query catalog_db 'SELECT "State", count(*) AS "Campaigns" FROM promotion_drafts GROUP BY 1 ORDER BY 1;' || return 1
+            query order_db 'SELECT count(*) AS "Hold rows", coalesce(sum("Quantity"),0) AS "Held quantity" FROM promotion_holds;' ;;
+        preorders)
+            section 'Preorder status'
+            query order_db 'SELECT "Status", count(*) AS "Orders" FROM orders WHERE "PreorderDeliveryAtUtc" IS NOT NULL GROUP BY 1 ORDER BY 1;' || return 1
+            query order_db 'SELECT count(*) AS "Delivery changes" FROM preorder_delivery_history;' ;;
+        inventory-history)
+            section 'Inventory movements'
+            query license_db 'SELECT "Kind", count(*) AS "Movements" FROM inventory_movements GROUP BY 1 ORDER BY 1;' ;;
+        managed-activation)
+            section 'Managed demo activation (not external platform telemetry)'
+            query license_db 'SELECT count(*) AS "Configured", count(*) FILTER (WHERE "ActivationCount" >= "ActivationLimit") AS "At limit" FROM managed_activations;' ;;
         db-check) db_check ;;
         db-tables) db_tables ;;
         db-counts) db_counts ;;
         schema) db_schema ;;
-        system) run docker && run rabbitmq && run databases && run db-counts && run db-check ;;
+        system) run docker && run rabbitmq && run databases && run db-check ;;
         kinguin-config)
             section 'Kinguin Configuration'
             "${compose[@]}" exec -T license-vault sh -c 'printf "Mode: %s\n" "${Kinguin__Mode:-Disabled}"' ;;
@@ -507,23 +514,28 @@ entries=(
     '1|docker|Docker Containers|Trang thai container'
     '1|rabbitmq|RabbitMQ Management|Overview, queues, exchanges, bindings va workers'
     '1|databases|Database Overview|Dung luong va so bang public'
-    '1|db-check|Schema Check|Doi chieu 29 bang va cot Notification Detail'
+    '1|db-check|Schema Check|Bang bat buoc, EF migrations va cot Notification Detail'
     '1|db-tables|Database Tables|Danh sach bang thuc te'
     '1|db-counts|Table Row Counts|Dem chinh xac ban ghi moi bang'
     '1|schema|Database Schema|Cot, kieu du lieu, rang buoc' 
     '2|products|Products|UUID day du; gia VND'
     '2|active-products|Active Products|San pham dang hoat dong; gia VND'
     '2|inactive-products|Inactive Products|San pham ngung hoat dong; gia VND'
+    '2|wishlist|Wishlist & Alerts|Tong hop, khong hien customer ID'
+    '2|promotions|Promotion State|Trang thai va quota holds'
     '2|categories|Category Statistics|Dem san pham theo danh muc'
     '3|suppliers|Suppliers|Danh sach nha cung cap'
     '3|import-batches|Import Batches|Lich su nhap kho va gia von'
     '3|licenses|License Inventory|Ton kho theo san pham va trang thai'
     '3|license-records|License Records|Khong hien key hoac fingerprint'
+    '3|inventory-history|Inventory Movements|Lich su bien dong kho'
+    '3|managed-activation|Managed Activation|Chi demo, khong hien device'
     '3|allocations|Allocation Results|Ket qua cap phat; khong hien payload'
     '3|replacements|Replacement History|Lich su doi license'
     '3|refund-guards|Refund Guards|Bao ve hoan tien'
     '4|orders|All Orders|Tong tien VND; khong hien email'
     '4|order-items|Order Items|Chi tiet san pham trong don; gia VND'
+    '4|preorders|Preorders|Trang thai va doi lich giao'
     '4|order-stats|Order Statistics|Dem don theo trang thai'
     '4|fulfillment|Fulfillment Results|Ket qua giao hang'
     '4|order-outbox|Order Outbox|Metadata su kien'
@@ -582,7 +594,7 @@ export_report() {
     return "$rc"
 }
 help() {
-    printf 'Usage: bash dlm-dashboard.sh [command]\nNo command opens the menu. Read-only; reports contain operational metadata.\n'
+    printf 'Usage: bash scripts/dashboard.sh [command]\nNo command opens the menu. Read-only; reports contain operational metadata.\n'
     local row c k t n
     for row in "${entries[@]}"; do IFS='|' read -r c k t n <<< "$row"; printf '  %-23s %s\n' "$k" "$t"; done
 }

@@ -169,8 +169,10 @@ base_flags
 recreate catalog order
 run_test test-wishlist.py
 run_test test-phase5-reporting.py
+run_test test-refactor-reporting.py
 run_test test-release-static.py
 run_test test-final-static.py
+run_test test-refactor-static.py
 run_test test-frontend-extra.sh
 frontend() { (cd frontend && npm ci && npm test && npm run build && npm audit --audit-level=high); }
 step FRONTEND frontend

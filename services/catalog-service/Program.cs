@@ -48,7 +48,7 @@ builder.Services.AddHealthChecks();
 var app = builder.Build();
 app.UseDlmMetrics(openApi: true);
 
-// Schema is managed explicitly by EF Core migrations (see docs/DATABASE_MIGRATIONS.md).
+// Schema is managed explicitly by EF Core migrations (see docs/final/MIGRATION_INDEX.md).
 // Do not call EnsureCreated() or auto-migrate at application startup.
 // This keeps read/write application credentials separate from schema-change operations.
 

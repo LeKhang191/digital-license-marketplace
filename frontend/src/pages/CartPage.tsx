@@ -23,15 +23,16 @@ export function CartPage() {
     setVerifiedItems(null); setCheckError(false); setStock(null); setLive({});
     if (!items.length) return;
     let cancelled = false;
+    const controller = new AbortController();
     const ids = items.map(i => i.productId);
-    Promise.all([Promise.all(ids.map(id => getProduct(id))), getVariantAvailability(ids)])
+    Promise.all([Promise.all(ids.map(id => getProduct(id, undefined, controller.signal))), getVariantAvailability(ids, controller.signal)])
       .then(([products, counts]) => {
         if (cancelled) return;
         if (ids.some(id => !Object.prototype.hasOwnProperty.call(counts, id))) throw new Error("Incomplete stock response");
         setLive(Object.fromEntries(products.map(p => [p.id, p])));
         setStock(counts); setVerifiedItems(items);
       }).catch(() => { if (!cancelled) setCheckError(true); });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; controller.abort(); };
   }, [items, revision]);
 
   const verified = verifiedItems === items && stock !== null && items.every(i => !!live[i.productId]);

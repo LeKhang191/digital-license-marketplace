@@ -41,13 +41,25 @@ public sealed class TransactionAuditController(OrderDbContext db, IHttpClientFac
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(o => o.Status == status.Trim());
         if (!string.IsNullOrWhiteSpace(paymentMethod)) query = query.Where(o => o.PaymentMethod == paymentMethod.Trim());
 
-        var total = await query.CountAsync(ct);
-        var refunded = await query.CountAsync(o => o.Status == OrderStatus.Refunded, ct);
-        var completed = await query.CountAsync(o => o.Status == OrderStatus.Completed, ct);
-        var grossRevenue = await query.SumAsync(o => (decimal?)o.TotalAmount, ct) ?? 0m;
-        var refundedAmount = await query.Where(o => o.Status == OrderStatus.Refunded).SumAsync(o => (decimal?)o.TotalAmount, ct) ?? 0m;
-        var demoTaxTotal = await query.Where(o => o.TaxAmount != null).SumAsync(o => o.TaxAmount, ct) ?? 0m;
-        var taxKnownOrders = await query.CountAsync(o => o.TaxAmount != null, ct);
+        // One SQL aggregate instead of seven separate scans/round trips. The summary
+        // uses one statement snapshot; page rows still use the existing separate query.
+        var totals = await query.GroupBy(_ => 1).Select(g => new
+        {
+            Total = g.Count(),
+            Refunded = g.Count(o => o.Status == OrderStatus.Refunded),
+            Completed = g.Count(o => o.Status == OrderStatus.Completed),
+            GrossRevenue = g.Sum(o => o.TotalAmount),
+            RefundedAmount = g.Sum(o => o.Status == OrderStatus.Refunded ? o.TotalAmount : 0m),
+            DemoTaxTotal = g.Sum(o => o.TaxAmount ?? 0m),
+            TaxKnownOrders = g.Count(o => o.TaxAmount != null)
+        }).SingleOrDefaultAsync(ct);
+        var total = totals?.Total ?? 0;
+        var refunded = totals?.Refunded ?? 0;
+        var completed = totals?.Completed ?? 0;
+        var grossRevenue = totals?.GrossRevenue ?? 0m;
+        var refundedAmount = totals?.RefundedAmount ?? 0m;
+        var demoTaxTotal = totals?.DemoTaxTotal ?? 0m;
+        var taxKnownOrders = totals?.TaxKnownOrders ?? 0;
 
         var items = await query.OrderByDescending(o => o.PaidAtUtc).ThenByDescending(o => o.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)

@@ -1,6 +1,6 @@
 # Software Architecture Document — Digital License Marketplace (Phase 5)
 
-**Phạm vi:** đồ án SOA bán game key, không có Partner API/reseller. Tài liệu thiết kế theo source sau Phase 4 và các patch Phase 5. Xem `FINAL_ACCEPTANCE.md` và `../PHASE5_SCOPE.md` để phân biệt tính năng đã triển khai, test đã chạy và giới hạn demo. Không tuyên bố production-ready.
+**Phạm vi:** đồ án SOA bán game key, không có Partner API/reseller. Tài liệu thiết kế theo source sau Phase 4 và các patch Phase 5. Xem `FINAL_ACCEPTANCE.md` và `../../README.md` để phân biệt tính năng đã triển khai, test đã chạy và giới hạn demo. Không tuyên bố production-ready.
 
 ## 1. Kiến trúc và trách nhiệm
 
@@ -112,4 +112,4 @@ Pre-order lưu snapshot giá và giao hàng, giữ quota/key theo feature flags,
 
 Server-side JWT/role/ownership; private internal endpoints; key encryption/fingerprint; idempotent payment/refund/event; signature VNPay; CSV formula injection; no-store cho dữ liệu riêng tư. Không gửi credential/key/DB dump trong log chia sẻ. Không claim audit độc lập hoặc pentest toàn diện. Local demo flags mặc định tắt; Keycloak start-dev, single host và snapshot recovery là các giới hạn. Frontend lazy loading chia bundle theo trang, các truy vấn/exports có phân trang. CSV tối đa 100.000 dòng, phát hiện thay đổi ID/count nhưng không cung cấp snapshot ACID xuyên trang.
 
-Chi tiết API: `API_ROUTES.md` (sinh từ Gateway). Tài liệu lịch sử, sơ đồ cũ và schema-baseline trước Phase 4 không được dùng làm căn cứ trạng thái hiện tại. Xem `../FINAL_HANDOVER.md` để demo theo role, vận hành, recovery và nghiệm thu.
+Chi tiết API: `API_ROUTES.md` (sinh từ Gateway). Tài liệu lịch sử, sơ đồ cũ và schema-baseline trước Phase 4 không được dùng làm căn cứ trạng thái hiện tại. Xem `FINAL_ACCEPTANCE.md` để demo theo role, vận hành, recovery và nghiệm thu.

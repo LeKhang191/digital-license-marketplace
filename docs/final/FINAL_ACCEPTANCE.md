@@ -11,6 +11,13 @@ Không dùng bảng này để báo PASS khi chưa có kết quả thực tế c
 - Release: 12 suite PASS, 0 FAIL, 1 BLOCKED SMTP; 7 backend images built, 6 DB logical restore PASS, security 32, wishlist 23 + campaign/restart 10, business counter 11, reporting 8, release static 9, frontend 151 + 12 unit PASS. Main JS 306,84 KB, gzip 97,52 KB. `hostname` thiếu trên Arch đã sửa ở final patch. Bằng chứng chỉ là các lượt riêng trước final patch, không cộng thành số test độc nhất.
 - SMTP retry: 0 FAIL, 0 BLOCKED; 212 bản ghi SENT (54 trong 24h), không pending/failed. SENT là acceptance của SMTP, chưa xác minh inbox mới; chủ động tắt SMTP theo yêu cầu tránh spam. Keycloak mail độc lập.
 
+## Kết quả final regression và retry (02–04/12/2026)
+
+- `final.txt`: 58 PASS, 3 FAIL, 0 BLOCKED, 6 DEFERRED. Cold archives PostgreSQL/RabbitMQ/Keycloak và scratch extract/compare PASS; không chứng minh boot recovery.
+- `final-retry.txt` sau `final-fix.patch`: 3 PASS, 0 FAIL, 0 BLOCKED. Support concurrency 8/8, Monitoring 0 lỗi và 7 scrape mới, Business Counters 11/11.
+- Tổng hợp hai lượt: 61/61 nhóm đã thực thi PASS; không phải một lần chạy full regression mới. 6 nhóm DEFERRED vẫn giữ nguyên (legacy crash, Jira live, VNPay live, SMTP inbox/Keycloak mail, browser/fresh install/Codespaces, recovery boot).
+- Các sửa đổi One-click tiếp theo cần nghiệm thu độc lập, không suy diễn PASS từ regression trước.
+
 ## Tự động nghiệm thu local
 
 ```bash
@@ -28,17 +35,17 @@ Báo cáo tổng hợp là PASS/FAIL/BLOCKED/DEFERRED theo nhóm; `FINAL AUTOMAT
 
 ## Fresh install và Codespaces
 
-**Không chạy fresh install đè lên thư mục/volume hiện tại.** Dùng bản source đã apply patch tại một máy demo khác, VM sẵn có hoặc Codespace mới. Cần Docker/Compose, Bash, Python, curl, OpenSSL, Node 24. Không copy `.env` cũ vào fresh install.
+**Không chạy fresh install đè lên thư mục/volume hiện tại.** Dùng bản source đã apply patch tại một máy demo khác, VM sẵn có hoặc Codespace mới. Cần Docker/Compose, Bash, Python, curl, OpenSSL, Node 24 hoặc 26. Không copy `.env` cũ vào fresh install.
 
 ```bash
-DLM_CLEAN_INSTALL_DEMO=1 bash scripts/test-final-install.sh
+bash scripts/one-click.sh
 ```
 
-Runner từ chối nếu `.env`, project volumes/containers hoặc port local đang dùng. Installer sinh secrets mới, chạy migration, build/start services, readiness, lặp lại migration để kiểm tra idempotence, frontend unit/build. Không tự động xóa volume sau test. Khi chạy Codespaces, installer cấu hình auth proxy và frontend issuer; sau đó mở terminal cấu hình auth và demo users theo README, forward 5173/8000/8081 đúng quyền truy cập, không public RabbitMQ/Grafana.
+Runner từ chối nếu `.env`, project volumes/containers hoặc port local đang dùng. Installer sinh secrets mới, chạy migration, build/start services, readiness, lặp lại migration để kiểm tra idempotence, frontend unit/build. Không tự động xóa volume sau test. Khi chạy Codespaces, installer cấu hình auth proxy và frontend issuer; fresh installer cấu hình redirect/origin của marketplace-web. Demo users là bước tùy chọn riêng; forward 5173/8081 theo quyền truy cập, không public RabbitMQ/Grafana. Browser OAuth vẫn cần test.
 
 ## Checklist thủ công — không đánh dấu PASS trước khi có bằng chứng
 
-- [ ] Local automated suite không FAIL/BLOCKED.
+- [x] 61/61 nhóm đã thực thi PASS tổng hợp final + retry (trước One-click patch).
 - [ ] Fresh install trên stack độc lập, log `CLEAN INSTALL SUITE COMPLETED`.
 - [ ] Codespaces login OIDC/PKCE, refresh, logout và API qua forwarded ports; không public admin/metrics. Có thể giao thành viên có Codespaces chạy.
 - [ ] Browser desktop/mobile: home, filter, variant, checkout price mismatch, wallet, key reveal, pre-order theo trial flags, wishlist thêm/xóa, đổi account, alerts, export CSV toàn bộ theo filter; thử nhiều hơn 1 trang và Unicode.

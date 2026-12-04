@@ -575,3 +575,17 @@ phase5-export.txt
 /final-install.txt
 /smtp-retry.txt
 /final-source.zip
+
+/oneclick.txt
+/docker-recovery.txt
+/final-errors.txt
+/final-retry.txt
+
+/reports/
+/db-check.txt
+/readme-db.txt
+
+/refactor-*.txt
+/refactor-*.zip
+/docs-check.txt
+/docs-final.txt

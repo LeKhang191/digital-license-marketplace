@@ -1,9 +1,0 @@
-# Phase 1A — compatible SKU grouping
-
-The legacy `products` table represents sellable SKU rows in this transitional phase. `Product.Id` remains the SKU identity for existing API clients, Order, License Vault, supplier mapping and the cart. Each SKU has its own slug, price, activity flag and inventory keyed by the existing ID. No old ID or foreign reference is rewritten.
-
-Optional metadata: `platform`, `region`, `edition`, `familyCode`. A shared lowercase slug-like family code links sellable variants of the same title. Missing metadata remains unknown; do not infer activation region or edition from Steam metadata. Existing rows and raw SQL fixtures remain valid. A missing field on PUT preserves its prior value; an empty string clears it.
-
-`GET /api/catalog/products/{id}/variants` returns active variants of the selected active SKU, or the selected SKU alone when no family is set. Hidden/unknown selected IDs return 404. The existing CatalogManager-only create/update routes manage metadata. The existing storefront still lists SKU rows separately; the detail page lets customers switch variants. A family code is not a normalized Product entity, and the tuple of platform/region/edition is not a unique key yet (the slug and ID remain unique). Phase 1B will normalize shared title metadata and add dedicated grouping/filtering and SKU lifecycle rules; historical Order snapshots and supplier mappings need separate review before changing their contracts.
-
-Migration adds nullable columns and a family index, without deleting data. Run with applications stopped and backup catalog_db first. Run `python3 scripts/test-sku.py` on local demo. It creates and removes temporary catalog rows and checks grouping, legacy compatibility, independent prices, visibility, and authorization. No external service is contacted. Run the existing local regression after migration; the new test alone does not verify fulfillment or inventory isolation.

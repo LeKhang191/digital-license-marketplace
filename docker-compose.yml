@@ -17,6 +17,11 @@ services:
     networks:
       - backend
     restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   postgres:
     image: postgres:16
@@ -36,6 +41,11 @@ services:
     networks:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   rabbitmq:
     hostname: "${RABBITMQ_HOSTNAME:-rabbitmq}"
@@ -50,6 +60,11 @@ services:
     networks:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   keycloak:
     image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:?KEYCLOAK_VERSION required}
@@ -68,6 +83,11 @@ services:
     networks:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   catalog:
     build:
@@ -93,6 +113,11 @@ services:
     networks:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   order:
     build:
@@ -126,6 +151,11 @@ services:
     networks:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 
   license-vault:
@@ -167,6 +197,11 @@ services:
     networks:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 
 
@@ -195,6 +230,11 @@ services:
     networks:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 
   notification:
@@ -235,6 +275,11 @@ services:
       - backend
 
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 
   support:
@@ -273,6 +318,11 @@ services:
       - backend
 
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 
   gateway:
@@ -292,6 +342,11 @@ services:
     networks:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 networks:
   backend:

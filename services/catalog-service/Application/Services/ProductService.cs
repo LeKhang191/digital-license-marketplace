@@ -59,6 +59,8 @@ public sealed class ProductService(
         }
 
         var total = await query.CountAsync(ct);
+        if ((long)(page - 1) * pageSize >= total)
+            return new PagedProducts([], page, pageSize, total);
 
         var entities = await query
             .OrderBy(p => p.Name)
@@ -79,7 +81,8 @@ public sealed class ProductService(
     {
         var now = DateTime.UtcNow;
         var selected = await db.Products.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == id && p.IsActive && (p.PublishAtUtc == null || p.PublishAtUtc <= now), ct);
+            .Where(p => p.Id == id && p.IsActive && (p.PublishAtUtc == null || p.PublishAtUtc <= now))
+            .Select(p => new { p.ProductFamilyId }).FirstOrDefaultAsync(ct);
         if (selected is null) return null;
         var variants = await db.Products.AsNoTracking()
             .Where(p => p.IsActive && (p.PublishAtUtc == null || p.PublishAtUtc <= now) && p.ProductFamilyId == selected.ProductFamilyId)

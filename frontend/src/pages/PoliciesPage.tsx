@@ -1,14 +1,13 @@
 import { useEffect } from "react";
-import { useAuth } from "../auth/AuthProvider";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { Link, useLocation } from "react-router-dom";
 import { useLanguage } from "../i18n/LanguageContext";
 import "./policies.css";
+import { policyTitles } from "./policyTitles";
 
 type PolicyDocument = {
   id: string;
   code: string;
-  title: [string, string];
+  title: readonly [string, string];
   updatedAt: string;
   summary: [string, string];
   sections: [string, string][];
@@ -18,7 +17,7 @@ const documents: PolicyDocument[] = [
   {
     id: "agreement",
     code: "DLM-SA",
-    title: ["Thỏa thuận cung cấp dịch vụ", "Service Agreement"],
+    title: policyTitles.agreement,
     updatedAt: "29 Nov 2026",
     summary: [
       "Thiết lập phạm vi cung cấp dịch vụ giữa DLM và người dùng được cấp quyền truy cập.",
@@ -38,7 +37,7 @@ const documents: PolicyDocument[] = [
   {
     id: "sla",
     code: "DLM-SLA",
-    title: ["Cam kết chất lượng dịch vụ", "Service Level Agreement"],
+    title: policyTitles.sla,
     updatedAt: "29 Nov 2026",
     summary: [
       "Xác định mục tiêu chất lượng, khả dụng và nguyên tắc phản hồi hỗ trợ cho các dịch vụ tích hợp của DLM.",
@@ -50,8 +49,8 @@ const documents: PolicyDocument[] = [
         "The API is designed for a monthly availability target of 99.5%, excluding announced maintenance windows and failures caused by third-party integrated systems.",
       ],
       [
-        "Webhook được triển khai với cơ chế ký HMAC-SHA256, xác thực timestamp và retry tối đa 8 lần trong trường hợp callback không phản hồi thành công.",
-        "Webhooks are implemented with HMAC-SHA256 signing, timestamp validation, and up to 8 retry attempts when a callback does not succeed.",
+        "Callback thanh toán được xác thực theo giao thức nhà cung cấp; sự kiện nghiệp vụ có cơ chế xử lý lặp và phục hồi theo từng dịch vụ.",
+        "Payment callbacks are authenticated according to the provider protocol; business events use service-specific duplicate handling and recovery.",
       ],
       [
         "Mục tiêu phản hồi hỗ trợ là trong vòng 4 giờ làm việc đối với sự cố nghiêm trọng và trong vòng 1 ngày làm việc đối với yêu cầu thông thường.",
@@ -62,7 +61,7 @@ const documents: PolicyDocument[] = [
   {
     id: "terms",
     code: "DLM-TOS",
-    title: ["Điều khoản sử dụng", "Terms of Service"],
+    title: policyTitles.terms,
     updatedAt: "29 Nov 2026",
     summary: [
       "Quy định điều kiện sử dụng hệ thống, giới hạn hành vi và nghĩa vụ bảo mật của người dùng.",
@@ -82,7 +81,7 @@ const documents: PolicyDocument[] = [
   {
     id: "privacy",
     code: "DLM-PRIV",
-    title: ["Chính sách bảo mật", "Privacy Policy"],
+    title: policyTitles.privacy,
     updatedAt: "29 Nov 2026",
     summary: [
       "Mô tả phạm vi dữ liệu được thu thập, mục đích sử dụng và nguyên tắc bảo vệ dữ liệu giao dịch, dữ liệu nhận diện và dữ liệu hỗ trợ.",
@@ -94,8 +93,8 @@ const documents: PolicyDocument[] = [
         "DLM processes identity, transaction, fulfillment, and support data for authentication, payments, operations, and reconciliation.",
       ],
       [
-        "License key, signing secret và các thông tin nhạy cảm không được đưa vào chứng từ công khai, lịch sử webhook công khai hoặc các tài liệu tải xuống dành cho người dùng cuối.",
-        "License keys, signing secrets, and other sensitive values are excluded from public documents, public webhook history, and downloadable materials for end users.",
+        "License key, signing secret và các thông tin nhạy cảm không được đưa vào chứng từ công khai, các tài liệu tải xuống dành cho người dùng cuối.",
+        "License keys, signing secrets, and other sensitive values are excluded from public documents, and downloadable materials for end users.",
       ],
       [
         "Hệ thống định danh do Keycloak cung cấp; các dịch vụ tích hợp bên ngoài chỉ nhận dữ liệu tối thiểu cần thiết cho nghiệp vụ tương ứng.",
@@ -106,7 +105,7 @@ const documents: PolicyDocument[] = [
   {
     id: "refund",
     code: "DLM-REF",
-    title: ["Chính sách hoàn tiền", "Refund Policy"],
+    title: policyTitles.refund,
     updatedAt: "29 Nov 2026",
     summary: [
       "Quy định các trường hợp đủ điều kiện hoàn tiền, cách xử lý bất đồng bộ và nguyên tắc đối soát sau hoàn tiền.",
@@ -126,7 +125,7 @@ const documents: PolicyDocument[] = [
   {
     id: "license",
     code: "DLM-LIC",
-    title: ["Điều khoản cấp phép", "License Terms"],
+    title: policyTitles.license,
     updatedAt: "29 Nov 2026",
     summary: [
       "Nêu rõ phạm vi sử dụng license, giới hạn quyền khai thác và trách nhiệm bảo mật mã kích hoạt sau khi bàn giao.",
@@ -191,26 +190,4 @@ export function PoliciesPage() {
       ))}
     </main>
   );
-}
-
-export function PolicyFooter() {
-  const { lang, t } = useLanguage();
-  const { authenticated, isStaff, isAdmin, isCustomer } = useAuth();
-  const index = lang === "en" ? 1 : 0;
-  const staff = authenticated && (isStaff || isAdmin);
-  return <footer className="no-print dlm-policy-footer">
-    <div className="footer-inner">
-      {<>
-        <div className="footer-brand"><strong>Digital License Marketplace</strong><p>{t("Nền tảng mua bán và phân phối bản quyền kỹ thuật số.", "Digital license marketplace and distribution platform.")}</p></div>
-        <div className="policy-footer-grid">
-          <section className="policy-footer-section"><h3>{t("Điều khoản & Dịch vụ", "Terms & Services")}</h3><div className="policy-footer-links">{documents.map(d => <Link key={d.id} to={`/policies#${d.id}`}>{d.title[index]}</Link>)}</div></section>
-          <section className="policy-footer-section"><h3>{t("Hỗ trợ khách hàng", "Customer support")}</h3><div className="policy-footer-links">
-            {!staff && <><Link to="/?help=faq">{t("Câu hỏi thường gặp", "FAQ")}</Link><Link to="/?help=guide">{t("Hướng dẫn mua key", "Buying guide")}</Link></>}
-            {staff && isStaff && <Link to="/support">{t("Hộp thư hỗ trợ", "Support inbox")}</Link>}{isCustomer && <><Link to="/support">{t("Trung tâm hỗ trợ", "Support center")}</Link><Link to="/orders">{t("Tra cứu đơn hàng", "Track orders")}</Link></>}
-          </div></section>
-        </div>
-      </>}
-      <div className="footer-bottom"><small>© 2026 Digital License Marketplace</small>{staff && <Link to="/policies">{t("Điều khoản & Dịch vụ", "Terms & Services")}</Link>}<LanguageSwitcher /></div>
-    </div>
-  </footer>;
 }

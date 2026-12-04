@@ -7,11 +7,12 @@ import { Navbar } from "./components/Navbar";
 import { RoleGuard } from "./auth/RoleGuard";
 import { Roles } from "./auth/roles";
 
-import { PolicyFooter, PoliciesPage } from "./pages/PoliciesPage";
+import { PolicyFooter } from "./components/PolicyFooter";
 import { HomePage } from "./pages/HomePage";
 import { ForbiddenPage } from "./pages/ForbiddenPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
+const PoliciesPage = lazy(() => import("./pages/PoliciesPage").then(m => ({ default: m.PoliciesPage })));
 const WishlistPage = lazy(() => import("./pages/WishlistPage").then(m => ({ default: m.WishlistPage })));
 const PromotionsPage = lazy(() => import("./pages/PromotionsPage").then(m => ({ default: m.PromotionsPage })));
 const ProductPage = lazy(() => import("./pages/ProductPage").then(m => ({ default: m.ProductPage })));

@@ -12,7 +12,7 @@ esac
 query() {
   local db=$1
   printf '\n===== %s =====\n' "$db"
-  docker compose exec -T -e PGOPTIONS='-c default_transaction_read_only=on' postgres psql -X -U app -d "$db" -v ON_ERROR_STOP=1 -v demo_id="$id" -P pager=off
+  docker compose exec -T -e PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=15000' postgres psql -X -U app -d "$db" -v ON_ERROR_STOP=1 -v demo_id="$id" -P pager=off
 }
 case "$mode" in
 recent)
@@ -29,7 +29,7 @@ SQL
 notifications)
   query notification_db <<'SQL'
 SELECT "Type","Status",count(*) AS messages FROM notification_messages GROUP BY 1,2 ORDER BY 1,2;
-SELECT "OrderId","Type","Status","RetryCount","SentAtUtc","LastError" FROM notification_messages ORDER BY "CreatedAtUtc" DESC LIMIT 20;
+SELECT "OrderId","Type","Status","RetryCount","SentAtUtc" FROM notification_messages ORDER BY "CreatedAtUtc" DESC LIMIT 20;
 SQL
   ;;
 schema)
@@ -74,7 +74,7 @@ SQL
 SELECT "Id","OrderId","Category","AssignedRole","Status","ResolutionOutcome","UpdatedAtUtc" FROM support_tickets WHERE "OrderId"=:'demo_id'::uuid;
 SQL
   query notification_db <<'SQL'
-SELECT "OrderId","Type","Status","RetryCount","SentAtUtc","LastError" FROM notification_messages WHERE "OrderId"=:'demo_id'::uuid;
+SELECT "OrderId","Type","Status","RetryCount","SentAtUtc" FROM notification_messages WHERE "OrderId"=:'demo_id'::uuid;
 SQL
   ;;
 ticket)

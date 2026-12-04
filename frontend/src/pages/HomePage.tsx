@@ -51,18 +51,18 @@ export function HomePage() {
     setStockMap(undefined);
     setError(null);
     async function load() {
-      const first = await listProducts({ page: 1, signal });
+      const first = await listProducts({ page: 1, pageSize: 100, signal });
       const all = new Map(first.items.map(p => [p.id, p]));
       if (first.pageSize <= 0) throw new Error("Phân trang không hợp lệ");
       const last = Math.ceil(first.total / first.pageSize);
       for (let page = 2; page <= last; page++) {
-        const result = await listProducts({ page, signal });
+        const result = await listProducts({ page, pageSize: 100, signal });
         result.items.forEach(p => all.set(p.id, p));
       }
       const active = [...all.values()].filter(p => p.isActive);
       if (!signal.aborted) setProducts(active);
       if (active.length > 0 && !signal.aborted) {
-        getVariantAvailability(active.map(p => p.id))
+        getVariantAvailability(active.map(p => p.id), signal)
           .then(counts => { if (!signal.aborted) setStockMap(counts); })
           .catch(() => { if (!signal.aborted) setError("Không xác minh được tồn kho. Vui lòng tải lại."); });
       }

@@ -201,15 +201,6 @@ export interface LicenseInventory {
   availableKnownCostKeys?: number;
 }
 
-export interface ImportLicensesRequest {
-  productId: string;
-  keys: string[];
-  supplierId?: string;
-  supplierName?: string;
-  reference?: string;
-  unitCostVnd?: number;
-}
-
 export interface ImportLicensesResponse {
   batchId?: string;
   productId: string;

@@ -63,11 +63,11 @@ export function ProductPage() {
 
     if (!id) return;
 
-    getProduct(id)
+    getProduct(id, undefined, controller.signal)
       .then(async (data) => {
         if (cancelled) return;
         setProduct(data);
-        const items = await listVariants(data.id).catch(() => [data]);
+        const items = await listVariants(data.id, controller.signal).catch(() => [data]);
         if (cancelled) return;
         setVariants(items);
         void (async () => {
@@ -80,7 +80,7 @@ export function ProductPage() {
           if (!cancelled) setRelated(relatedProducts(data, [...all.values()], 4));
         })().catch(() => {});
         try {
-          const counts = await getVariantAvailability([data.id, ...items.map(v => v.id)]);
+          const counts = await getVariantAvailability([data.id, ...items.map(v => v.id)], controller.signal);
           if (!cancelled) setStock(counts);
         } catch { if (!cancelled) setStockError(true); }
       })

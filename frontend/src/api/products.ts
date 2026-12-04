@@ -10,9 +10,10 @@ export function listProducts(params: {
   search?: string;
   category?: string;
   page?: number;
+  pageSize?: number;
   signal?: AbortSignal;
 }) {
-  const q = new URLSearchParams({ pageSize: "12" });
+  const q = new URLSearchParams({ pageSize: String(params.pageSize ?? 12) });
 
   if (params.search) q.set("search", params.search);
   if (params.category) q.set("category", params.category);
@@ -40,10 +41,10 @@ export function listManagedProducts(params: {
   );
 }
 
-export const listVariants = (id: string) => api<Product[]>(`/catalog/products/${id}/variants`);
+export const listVariants = (id: string, signal?: AbortSignal) => api<Product[]>(`/catalog/products/${id}/variants`, { signal });
 
-export const getProduct = (id: string, voucherCode?: string) =>
-  api<Product>(`/catalog/products/${id}`, voucherCode ? { headers: { "X-Promotion-Voucher": voucherCode }, cache: "no-store" } : { cache: "no-store" });
+export const getProduct = (id: string, voucherCode?: string, signal?: AbortSignal) =>
+  api<Product>(`/catalog/products/${id}`, { signal, cache: "no-store", ...(voucherCode ? { headers: { "X-Promotion-Voucher": voucherCode } } : {}) });
 
 export function createProduct(data: ProductUpsertRequest) {
   return api<Product>("/catalog/products", {
@@ -89,5 +90,5 @@ export interface CatalogHistoryEntry {
 export const getCatalogHistory = (id: string, page: number) => api<CatalogHistoryEntry[]>(`/catalog/products/${id}/catalog-history?page=${page}`, {auth:true});
 
 // Staff-only inventory preparation; never used by the public storefront.
-export const listEarlyInventoryProducts = (page: number) =>
-  api<PagedProducts>(`/catalog/products/early-inventory?page=${page}&pageSize=50`, { auth: true });
+export const listEarlyInventoryProducts = (page: number, signal?: AbortSignal) =>
+  api<PagedProducts>(`/catalog/products/early-inventory?page=${page}&pageSize=50`, { auth: true, signal });

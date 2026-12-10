@@ -1,13 +1,22 @@
--- Real cheap Steam demo games dataset (~15,000 - 45,000 VND Steam Global keys)
--- Works even when ISP blocks store.steampowered.com API.
+-- Real cheap demo games dataset (~25,000 - 39,000 VND Steam Global keys)
+-- Compatible with Phase 5 catalog_db schema (includes product_families FK).
 -- Apply with:
 --   docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d catalog_db' < datasets/demo/real-demo-games.sql
 
 BEGIN;
 
+INSERT INTO product_families ("Id", "Code")
+VALUES
+    ('f2186200-0000-4000-8000-000000218620', 'payday-2'),
+    ('f4771600-0000-4000-8000-000000477160', 'human-fall-flat'),
+    ('f2031600-0000-4000-8000-000000203160', 'tomb-raider')
+ON CONFLICT ("Code") DO NOTHING;
+
 INSERT INTO products (
     "Id", "Name", "Slug", "Description", "Category", "Price",
-    "IsActive", "CreatedAtUtc", "UpdatedAtUtc", "SteamMetadataJson"
+    "IsActive", "CreatedAtUtc", "UpdatedAtUtc", "SteamMetadataJson",
+    "Platform", "Region", "Edition", "FamilyCode", "ProductFamilyId",
+    "PricingMode", "PricingAdjustment", "MinimumPrice"
 )
 VALUES
 (
@@ -36,8 +45,16 @@ VALUES
       "MinimumRequirements": "OS: Windows 10 (64-bit)\nProcessor: 2 GHz Intel Dual Core 64-bit processor\nMemory: 4 GB RAM\nGraphics: NVIDIA & AMD graphics card with 1 GB VRAM (DirectX 11)\nStorage: 32 GB available space",
       "RecommendedRequirements": "OS: Windows 10 (64-bit)\nProcessor: 2.3 GHz Intel Quad Core Processor\nMemory: 8 GB RAM\nGraphics: NVIDIA & AMD graphics card with 2 GB VRAM\nStorage: 32 GB available space",
       "TrailerUrl": null,
-      "Source": "Steam"
-    }'::jsonb
+      "Source": "DemoSeed"
+    }'::jsonb::text,
+    'Steam',
+    'GLOBAL',
+    'Standard',
+    'payday-2',
+    (SELECT "Id" FROM product_families WHERE "Code" = 'payday-2'),
+    'Manual',
+    0.00,
+    0.00
 ),
 (
     'a4771600-0000-4000-8000-000000477160',
@@ -65,8 +82,16 @@ VALUES
       "MinimumRequirements": "OS: Windows XP/Vista/7/8/8.1/10\nProcessor: Intel Core2 Duo E6750 or AMD Athlon 64 X2 6000+\nMemory: 1 GB RAM\nGraphics: GeForce GT 740 (2 GB) or Radeon HD 5770 (1 GB)\nStorage: 500 MB available space",
       "RecommendedRequirements": "OS: Windows 10/11 64-bit\nProcessor: Intel Core2 Quad Q9300 or AMD A10-5800K\nMemory: 4 GB RAM\nGraphics: GeForce GTX 460 (1 GB) or Radeon HD 7770 (1 GB)\nStorage: 500 MB available space",
       "TrailerUrl": null,
-      "Source": "Steam"
-    }'::jsonb
+      "Source": "DemoSeed"
+    }'::jsonb::text,
+    'Steam',
+    'GLOBAL',
+    'Standard',
+    'human-fall-flat',
+    (SELECT "Id" FROM product_families WHERE "Code" = 'human-fall-flat'),
+    'Manual',
+    0.00,
+    0.00
 ),
 (
     'a2031600-0000-4000-8000-000000203160',
@@ -94,8 +119,16 @@ VALUES
       "MinimumRequirements": "OS: Windows XP SP3 / Vista / 7 / 8\nProcessor: Dual core CPU (AMD Athlon64 X2 2.1 GHz / Intel Core2 Duo 1.86 GHz)\nMemory: 2 GB RAM\nGraphics: DirectX 9 GPU with 512 MB RAM (Radeon HD 2600 XT / GeForce 8600)\nStorage: 12 GB available space",
       "RecommendedRequirements": "OS: Windows Vista / 7 / 8 / 10\nProcessor: Quad core CPU (AMD Phenom II X4 955 / Intel Core i5-750)\nMemory: 4 GB RAM\nGraphics: DirectX 11 GPU with 1 GB RAM (Radeon HD 5870 / GeForce GTX 480)\nStorage: 12 GB available space",
       "TrailerUrl": null,
-      "Source": "Steam"
-    }'::jsonb
+      "Source": "DemoSeed"
+    }'::jsonb::text,
+    'Steam',
+    'GLOBAL',
+    'Standard',
+    'tomb-raider',
+    (SELECT "Id" FROM product_families WHERE "Code" = 'tomb-raider'),
+    'Manual',
+    0.00,
+    0.00
 )
 ON CONFLICT ("Slug") DO UPDATE SET
     "Name" = EXCLUDED."Name",
@@ -103,6 +136,11 @@ ON CONFLICT ("Slug") DO UPDATE SET
     "Price" = EXCLUDED."Price",
     "IsActive" = true,
     "SteamMetadataJson" = EXCLUDED."SteamMetadataJson",
+    "Platform" = EXCLUDED."Platform",
+    "Region" = EXCLUDED."Region",
+    "Edition" = EXCLUDED."Edition",
+    "FamilyCode" = EXCLUDED."FamilyCode",
+    "ProductFamilyId" = EXCLUDED."ProductFamilyId",
     "UpdatedAtUtc" = now();
 
 COMMIT;

@@ -1,6 +1,6 @@
 -- MỘT LẦN: đưa order_db cũ (tạo bởi EnsureCreated trước khi có cột VNPay) về đúng model hiện tại.
 -- Không mất dữ liệu, chạy lại nhiều lần vẫn an toàn (idempotent).
--- Sẽ được thay thế bởi EF Core migrations (xem README, mục "Schema").
+-- Sẽ được thay thế bởi EF Core migrations (xem docs/final/MIGRATION_INDEX.md).
 --
 --   docker compose exec -T postgres psql -U app -d order_db -v ON_ERROR_STOP=1 \
 --     < infra/postgres/repair-order-db-schema.sql

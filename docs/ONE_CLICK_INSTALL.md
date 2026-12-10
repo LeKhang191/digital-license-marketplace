@@ -9,7 +9,7 @@ Dùng source Phase 5 đã chốt, không thêm stack. `scripts/one-click.sh` g�
 Chuẩn bị máy/VM demo riêng hoặc Codespace mới, Docker daemon local, Docker Compose v2, Node 24 hoặc 26 + npm, Python 3, Bash, curl, OpenSSL. Trên Arch, bật Docker bằng `sudo systemctl start docker` nếu cần. User phải có quyền Docker; không chạy installer bằng sudo. Không copy `.env`, database hoặc volume cũ.
 
 ```bash
-git clone -b refactor/license-vault https://github.com/LeKhang191/digital-license-marketplace.git
+git clone https://github.com/LeKhang191/digital-license-marketplace.git
 cd digital-license-marketplace
 bash -o pipefail -c 'bash scripts/one-click.sh 2>&1 | tee oneclick.txt'
 ```

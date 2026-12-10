@@ -1,7 +1,7 @@
 # Hướng dẫn Cấu hình Tích hợp Ngoài (Google OAuth + Keycloak, Jira Service Management, VNPay, SMTP)
 
-> Hướng dẫn thực hành trên hạ tầng **VPS trực tiếp bằng Nginx + Let's Encrypt (không dùng Cloudflare)**, gắn với 2 tài nguyên Đức Anh đã cấp quyền:
-> 1. **Google Cloud Project**: `Digital License Marketplace` (Project ID: `digital-license-marketplace`, Project Number: `958142757296`) — tích hợp đăng nhập Google qua Keycloak.
+> Hướng dẫn thực hành trên hạ tầng **VPS trực tiếp bằng Nginx + Let's Encrypt (không dùng Cloudflare)** cho 2 dịch vụ tích hợp ngoài:
+> 1. **Google Cloud Project**: `Digital License Marketplace` (Project ID: `<YOUR_GCP_PROJECT_ID>`, Project Number: `<YOUR_GCP_PROJECT_NUMBER>`) — tích hợp đăng nhập Google qua Keycloak.
 > 2. **Atlassian Customer Service Management (Jira)**: Space `Marketplace Support` (Project Key: `DLM`) — quản lý & đồng bộ 2 chiều phiếu hỗ trợ.
 
 ---
@@ -41,10 +41,10 @@ Trình tự dựng HTTPS lần đầu trên VPS:
 
 ## 1. Tích hợp Đăng nhập Google với Keycloak (Google Cloud Console)
 
-### 1.1. Dự án Google Cloud bạn đã được mời
+### 1.1. Dự án Google Cloud
 - **Project name:** `Digital License Marketplace`
-- **Project ID:** `digital-license-marketplace`
-- **Project number:** `958142757296`
+- **Project ID:** `<YOUR_GCP_PROJECT_ID>`
+- **Project number:** `<YOUR_GCP_PROJECT_NUMBER>`
 
 ### 1.2. Cách hoạt động
 - Người dùng **không** đăng nhập thẳng từ React vào Google.
@@ -53,7 +53,7 @@ Trình tự dựng HTTPS lần đầu trên VPS:
 - Khi Google xác thực xong, Google gọi ngược về **Redirect URI của Keycloak**, Keycloak cấp JWT chuẩn của realm `marketplace` (tự gán role `customer`) trả về cho React.
 
 ### 1.3. Các bước cấu hình trên Google Cloud Console
-1. Mở [Google Cloud Console](https://console.cloud.google.com/) và chọn đúng project **`Digital License Marketplace`** (`digital-license-marketplace`).
+1. Mở [Google Cloud Console](https://console.cloud.google.com/) và chọn đúng project **`Digital License Marketplace`** (`<YOUR_GCP_PROJECT_ID>`).
 2. Vào menu **APIs & Services → OAuth consent screen** (hoặc **Google Auth Platform → Branding / Audience**):
    - Kiểm tra trạng thái Publishing status: nếu đang ở **Testing**, chỉ những email nằm trong danh sách **Test users** mới đăng nhập Google được (thêm email demo/thành viên nhóm vào đây).
    - Kiểm tra **Authorized domains** đã chứa domain gốc của `AUTH_DOMAIN` (ví dụ `example.com`).
@@ -98,7 +98,7 @@ Trình tự dựng HTTPS lần đầu trên VPS:
 
 ## 2. Tích hợp Phiếu Hỗ trợ — Atlassian Jira Service Management
 
-### 2.1. Không gian Atlassian bạn đã được mời
+### 2.1. Không gian Atlassian Jira Service Management
 - **Sản phẩm:** Atlassian Customer Service Management (Jira Service Management)
 - **Space / Project:** `Marketplace Support` (Project Key: `DLM`, các ticket mẫu: `DLM-1` đến `DLM-5`)
 - **Quy ước tiêu đề do backend sinh:** `[DLM:<ticket-guid>] <CATEGORY>` (ví dụ `[DLM:8af80b2f-8963-487c-ae7d-28d45cc4e...]`). Marker này được `JiraClient.Matches()` dùng để xác minh khi thực hiện `reconcile` (đối soát thủ công nếu lần tạo đầu bị đứt mạng).
@@ -121,7 +121,7 @@ Trình tự dựng HTTPS lần đầu trên VPS:
 ### 2.3. Các bước cấu hình chi tiết
 
 #### Bước 1: Tạo API Token cá nhân (không dùng mật khẩu)
-1. Truy cập [Atlassian Account Security → API tokens](https://id.atlassian.com/manage-profile/security/api-tokens) bằng chính tài khoản đã được Đức Anh mời vào `Marketplace Support`.
+1. Truy cập [Atlassian Account Security → API tokens](https://id.atlassian.com/manage-profile/security/api-tokens) bằng tài khoản quản trị dự án trong `Marketplace Support`.
 2. Chọn **Create API token**, đặt nhãn (ví dụ `dlm-vps-support`), sao chép token.
 
 #### Bước 2: Tra cứu `JIRA_SERVICE_DESK_ID` và `JIRA_REQUEST_TYPE_ID`
